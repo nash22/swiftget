@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A self-contained test runner (no xUnit or NUnit), so it also builds where NuGet is unreachable.
+       Run all tests:    dotnet run -c Release (in this folder)
+       Run some of them: give part of a test name after the command, for example Resume -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\..\src\SwiftGet.Core\SwiftGet.Core.csproj" />
+    <ProjectReference Include="..\..\src\SwiftGet.Presentation\SwiftGet.Presentation.csproj" />
+  </ItemGroup>
+</Project>

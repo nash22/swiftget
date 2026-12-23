@@ -1,0 +1,172 @@
+using SwiftGet.Core;
+using SwiftGet.Core.Engine;
+using SwiftGet.Core.Models;
+using SwiftGet.Core.Util;
+
+namespace SwiftGet.Presentation;
+
+public sealed record QueueOption(string Id, string Name)
+{
+    public override string ToString() => Name;
+}
+
+/// <summary>
+/// The "Download File Info" dialog: where to save, which category and queue, and a description.
+/// The server is asked for the name and size while the dialog is open.
+/// </summary>
+public sealed class AddDownloadViewModel : ObservableObject
+{
+    private readonly DownloadManager _mgr;
+    private readonly CancellationTokenSource _cts = new();
+    private bool _userChoseName;
+    private string _url, _category, _saveAs, _description = "", _sizeText = "", _infoText = "Getting file information...",
+        _duplicateText = "";
+    private bool _rememberPath, _isProbing;
+    private QueueOption _queue;
+    private long _total = -1;
+
+    public AddDownloadViewModel(DownloadManager mgr, string url, string? referrer = null)
+    {
+        _mgr = mgr;
+        _url = url.Trim();
+        Referrer = referrer;
+        var guess = Uri.TryCreate(_url, UriKind.Absolute, out var u) ? FileNames.FromUrl(u) ?? "download" : "download";
+        _category = Categories.Detect(guess);
+        _saveAs = Path.Combine(mgr.Settings.FolderFor(_category), guess);
+        CategoryNames = [Categories.General, .. Categories.All];
+        Queues = mgr.Queues.Select(q => new QueueOption(q.Id, q.Name)).ToList();
+        _queue = Queues.FirstOrDefault(q => q.Id == DownloadQueue.MainId) ?? Queues[0];
+        if (mgr.FindByUrl(_url) is { } dup)
+            _duplicateText = $"This address is already in the list as \"{dup.FileName}\" ({StatusWord(dup.Status)}).";
+    }
+
+    public string? Referrer { get; }
+    public IReadOnlyList<string> CategoryNames { get; }
+    public IReadOnlyList<QueueOption> Queues { get; }
+
+    public string Url { get => _url; set => Set(ref _url, value.Trim()); }
+
+    public string Category
+    {
+        get => _category;
+        set
+        {
+            if (!Set(ref _category, value)) return;
+            // Like the classic dialog: changing the category moves the file to that category's folder.
+            SaveAs = Path.Combine(_mgr.Settings.FolderFor(value), FileName);
+            Raise(nameof(RememberLabel));
+        }
+    }
+
+    /// <summary>The full path the file is saved as.</summary>
+    public string SaveAs
+    {
+        get => _saveAs;
+        set
+        {
+            if (Set(ref _saveAs, value))
+            {
+                Raise(nameof(FileName));
+                Raise(nameof(CanDownload));
+            }
+        }
+    }
+
+    /// <summary>Set by the "…" button; from then on the server's file name no longer replaces it.</summary>
+    public void ChooseSaveAs(string path)
+    {
+        _userChoseName = true;
+        SaveAs = path;
+    }
+
+    public string FileName => Path.GetFileName(SaveAs);
+    public string Folder => Path.GetDirectoryName(SaveAs) ?? "";
+
+    public bool RememberPath { get => _rememberPath; set => Set(ref _rememberPath, value); }
+    public string RememberLabel => $"Remember this path for \"{Category}\" category";
+    public string Description { get => _description; set => Set(ref _description, value); }
+    public QueueOption Queue { get => _queue; set => Set(ref _queue, value); }
+
+    public string SizeText { get => _sizeText; private set => Set(ref _sizeText, value); }
+    public string InfoText { get => _infoText; private set => Set(ref _infoText, value); }
+    public bool IsProbing { get => _isProbing; private set => Set(ref _isProbing, value); }
+    public string DuplicateText { get => _duplicateText; private set => Set(ref _duplicateText, value); }
+    public bool HasDuplicate => DuplicateText.Length > 0;
+    public long TotalBytes => _total;
+    public (string Glyph, string Color) Icon => Glyphs.ForCategory(Category);
+
+    public bool CanDownload => Uri.TryCreate(Url, UriKind.Absolute, out var u) && u.Scheme is "http" or "https"
+                               && FileNames.Sanitize(FileName, "") is { Length: > 0 } && Folder.Length > 0;
+
+    /// <summary>Asks the server for the file's name and size. Failures only change the info line.</summary>
+    public async Task ProbeAsync()
+    {
+        IsProbing = true;
+        try
+        {
+            var p = await _mgr.ProbeAsync(Url, Referrer, null, _cts.Token);
+            _total = p.TotalBytes;
+            SizeText = p.TotalBytes >= 0 ? Format.Size(p.TotalBytes) : "Unknown size";
+            int conns = p.Resumable ? _mgr.Settings.ConnectionsClamped : 1;
+            InfoText = p.Resumable
+                ? $"resumable · {conns} connection{(conns == 1 ? "" : "s")}"
+                : "not resumable · 1 connection";
+            if (!_userChoseName)
+            {
+                var cat = Categories.Detect(p.FileName);
+                _category = cat;
+                Raise(nameof(Category));
+                Raise(nameof(RememberLabel));
+                SaveAs = Path.Combine(_mgr.Settings.FolderFor(cat), p.FileName);
+                Raise(nameof(Icon));
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (DownloadException e)
+        {
+            InfoText = e.Message;
+        }
+        catch (Exception e) when (e is HttpRequestException or IOException)
+        {
+            InfoText = DownloadException.From(e).Message;
+        }
+        finally
+        {
+            IsProbing = false;
+        }
+    }
+
+    public void CancelProbe() => _cts.Cancel();
+
+    /// <summary>Adds the download. Remembers the folder for the category when asked.</summary>
+    public DownloadItem Commit(AddMode mode)
+    {
+        CancelProbe();
+        var folder = Folder;
+        if (RememberPath)
+        {
+            _mgr.Settings.CategoryFolders[Category] = folder;
+            try { _mgr.SaveSettings(); } catch (IOException) { }
+        }
+        return _mgr.Add(new AddRequest
+        {
+            Url = Url,
+            FileName = FileName,
+            Directory = folder,
+            Category = Category,
+            Description = Description,
+            QueueId = Queue.Id,
+            Referrer = Referrer,
+            TotalBytes = _total,
+            Mode = mode,
+        });
+    }
+
+    private static string StatusWord(DownloadStatus s) => s switch
+    {
+        DownloadStatus.Complete => "complete",
+        DownloadStatus.Error => "failed",
+        DownloadStatus.Stopped => "stopped",
+        _ => "in progress",
+    };
+}
