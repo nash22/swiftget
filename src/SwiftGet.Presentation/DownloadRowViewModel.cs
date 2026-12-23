@@ -9,7 +9,7 @@ public static class Glyphs
     public const string Download = "\uE896", Upload = "\uE898", Clock = "\uE823", Warning = "\uE7BA", Error = "\uEA39",
         Check = "\uE73E", Pause = "\uE769", Play = "\uE768", Stop = "\uE71A", Delete = "\uE74D", Settings = "\uE713",
         Calendar = "\uE787", Add = "\uE710", Sync = "\uE895", Folder = "\uE8B7", Document = "\uE8A5", Page = "\uE7C3",
-        Audio = "\uE8D6", Video = "\uE714", Zip = "\uF012", App = "\uECAA", Link = "\uE71B";
+        Audio = "\uE8D6", Video = "\uE714", Zip = "\uE7B8", App = "\uECAA", Link = "\uE71B";
 
     public static (string Glyph, string Color) ForCategory(string category) => category switch
     {

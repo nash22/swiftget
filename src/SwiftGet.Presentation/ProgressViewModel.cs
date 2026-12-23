@@ -55,8 +55,9 @@ public sealed class ProgressViewModel : ObservableObject
 
     public DownloadItem Item { get; }
     public string Url => Item.Url;
-    public string FileName => Item.FileName;
-    public string FullPath => Item.FullPath;
+    private string _fullPath = "";
+    /// <summary>Can change at the end, when a file of the same name already existed.</summary>
+    public string FullPath { get => _fullPath; private set => Set(ref _fullPath, value); }
 
     /// <summary>The window asks to be closed (Cancel, Open, Close).</summary>
     public event Action? CloseRequested;
@@ -137,6 +138,7 @@ public sealed class ProgressViewModel : ObservableObject
         long total = it.TotalBytes, done = it.DownloadedBytes;
         double p = it.Progress;
         Progress = p;
+        FullPath = it.FullPath;
         IsComplete = it.IsFinished;
         IsFailed = it.Status == DownloadStatus.Error;
         Title = it.IsFinished ? "Download complete"

@@ -44,7 +44,11 @@ public sealed class AddDownloadViewModel : ObservableObject
     public IReadOnlyList<string> CategoryNames { get; }
     public IReadOnlyList<QueueOption> Queues { get; }
 
-    public string Url { get => _url; set => Set(ref _url, value.Trim()); }
+    public string Url
+    {
+        get => _url;
+        set { if (Set(ref _url, value.Trim())) Raise(nameof(CanDownload)); }
+    }
 
     public string Category
     {

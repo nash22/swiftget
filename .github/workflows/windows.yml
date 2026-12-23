@@ -1,0 +1,58 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  tests:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Engine and view-model tests
+        run: dotnet run -c Release --project tests/SwiftGet.Tests
+
+  app:
+    needs: tests
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        arch: [x64, ARM64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build the Windows app (WinUI 3, self-contained)
+        run: >
+          dotnet publish src/SwiftGet.App/SwiftGet.App.csproj -c Release
+          -r win-${{ matrix.arch == 'x64' && 'x64' || 'arm64' }} -p:Platform=${{ matrix.arch }}
+          -o out/SwiftGet
+
+      - name: Start the app and check that it keeps running
+        if: matrix.arch == 'x64'
+        shell: pwsh
+        run: |
+          New-Item -ItemType File -Force out/SwiftGet/portable | Out-Null
+          $p = Start-Process out/SwiftGet/SwiftGet.exe -PassThru
+          Start-Sleep -Seconds 20
+          $log = "out/SwiftGet/data/errors.log"
+          if (Test-Path $log) { Get-Content $log }
+          if ($p.HasExited) { throw "SwiftGet exited after start (exit code $($p.ExitCode))" }
+          $p.Refresh()
+          Write-Host "Main window title: '$($p.MainWindowTitle)'"
+          Stop-Process -Id $p.Id -Force
+          Remove-Item -Recurse -Force out/SwiftGet/data, out/SwiftGet/portable -ErrorAction SilentlyContinue
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SwiftGet-3.0.0-${{ matrix.arch }}
+          path: out/SwiftGet
