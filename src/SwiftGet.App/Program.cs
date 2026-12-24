@@ -43,12 +43,19 @@ public static partial class Program
         // Held while the app runs, so the installer can tell that SwiftGet is open (same name as SwiftGet 2).
         _running = new Mutex(false, "SwiftGetRunning");
 
-        Application.Start(p =>
+        try
         {
-            var context = new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread());
-            SynchronizationContext.SetSynchronizationContext(context);
-            new App();
-        });
+            Application.Start(p =>
+            {
+                var context = new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread());
+                SynchronizationContext.SetSynchronizationContext(context);
+                new App();
+            });
+        }
+        catch (Exception e)
+        {
+            CrashLog.Fatal(e, "starting the Windows App SDK");
+        }
         return 0;
     }
 

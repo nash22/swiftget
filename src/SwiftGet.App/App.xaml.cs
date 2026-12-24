@@ -14,28 +14,46 @@ public partial class App : Application
 
     public App()
     {
-        _store = new Store(AppPaths.DataDirectory());
-        CrashLog.Folder = _store.DataDir;
-        _settings = _store.LoadSettings();
-        InitializeComponent();
-        // The theme can only be chosen here, before the first window; "System" is read from Windows once, so
-        // everything (XAML and the colours drawn in code) stays in one theme until SwiftGet starts again.
-        bool dark = false;
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => { if (e.ExceptionObject is Exception ex) CrashLog.Write(ex); };
+        TaskScheduler.UnobservedTaskException += (_, e) => { CrashLog.Write(e.Exception); e.SetObserved(); };
         try
         {
-            dark = WindowsShell.UseDark(_settings.Theme, () => WindowsShell.AppsUseDarkMode(new WindowsUserRegistry()));
+            _store = new Store(AppPaths.DataDirectory());
+            CrashLog.Folder = _store.DataDir;
+            _settings = _store.LoadSettings();
+            InitializeComponent();
         }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { }
-        RequestedTheme = dark ? ApplicationTheme.Dark : ApplicationTheme.Light;
-        Controls.UiBrushes.Dark = dark;
+        catch (Exception e)
+        {
+            CrashLog.Fatal(e, "loading the app's resources");
+            throw;
+        }
+        // The theme can only be chosen here, before the first window; "System" is read from Windows once, so
+        // everything (XAML and the colours drawn in code) stays in one theme until SwiftGet starts again.
+        try
+        {
+            bool dark = WindowsShell.UseDark(_settings.Theme, () => WindowsShell.AppsUseDarkMode(new WindowsUserRegistry()));
+            RequestedTheme = dark ? ApplicationTheme.Dark : ApplicationTheme.Light;
+            Controls.UiBrushes.Dark = dark;
+        }
+        catch (Exception e)
+        {
+            // Not fatal: SwiftGet starts in the light theme.
+            CrashLog.Write(e);
+            Controls.UiBrushes.Dark = false;
+        }
         UnhandledException += (_, e) =>
         {
             CrashLog.Write(e.Exception);
+            if (_window is null)
+            {
+                // Before the window exists nothing works; say why instead of running on invisibly.
+                CrashLog.Fatal(e.Exception, "starting");
+                return;
+            }
             // Keep running after an error in an event handler; the log has the details.
             e.Handled = true;
         };
-        AppDomain.CurrentDomain.UnhandledException += (_, e) => { if (e.ExceptionObject is Exception ex) CrashLog.Write(ex); };
-        TaskScheduler.UnobservedTaskException += (_, e) => { CrashLog.Write(e.Exception); e.SetObserved(); };
     }
 
     public static DownloadManager Manager { get; private set; } = null!;
@@ -44,6 +62,18 @@ public partial class App : Application
     public static LaunchCommand StartupCommand { get; set; } = LaunchCommand.Parse([]);
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
+    {
+        try
+        {
+            Launch();
+        }
+        catch (Exception e)
+        {
+            CrashLog.Fatal(e, "opening the main window");
+        }
+    }
+
+    private void Launch()
     {
         var store = _store;
         var settings = _settings;
@@ -74,9 +104,33 @@ public partial class App : Application
     }
 }
 
-internal static class CrashLog
+internal static partial class CrashLog
 {
     public static string? Folder { get; set; }
+
+    /// <summary>
+    /// SwiftGet cannot start: writes errors.log, tells the user why in a message box, and ends the process, so no
+    /// invisible SwiftGet stays behind to swallow the next launches.
+    /// </summary>
+    public static void Fatal(Exception e, string stage)
+    {
+        Write(e);
+        var log = Path.Combine(Folder ?? AppContext.BaseDirectory, "errors.log");
+        var inner = e;
+        while (inner.InnerException is not null && inner is System.Reflection.TargetInvocationException or TypeInitializationException)
+            inner = inner.InnerException;
+        try
+        {
+            _ = MessageBoxW(IntPtr.Zero,
+                $"SwiftGet could not start (while {stage}).\n\n{inner.GetType().Name}: {inner.Message}\n\nDetails are in:\n{log}",
+                "SwiftGet", 0x10 /* MB_ICONERROR */);
+        }
+        catch (Exception) { }
+        Environment.Exit(1);
+    }
+
+    [System.Runtime.InteropServices.LibraryImport("user32.dll", StringMarshalling = System.Runtime.InteropServices.StringMarshalling.Utf16)]
+    private static partial int MessageBoxW(IntPtr hWnd, string text, string caption, uint type);
 
     public static void Write(Exception e)
     {
