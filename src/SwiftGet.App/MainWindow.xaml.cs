@@ -24,6 +24,7 @@ public sealed partial class MainWindow : Window
     private TrayIcon? _tray;
     private ToastNotifier? _toasts;
     private AppPipeServer? _pipe;
+    private LocalApiServer? _api;
 
     public MainWindow(DownloadManager mgr, LaunchCommand startup)
     {
@@ -88,8 +89,21 @@ public sealed partial class MainWindow : Window
         Vm.ExitRequested += () => _ = ShutdownAsync();
 
         // The browser extension and second launches reach this SwiftGet through its pipe.
-        _pipe = new AppPipeServer(new IntegrationHandler(Vm, _mgr, new WinUiDispatcher(DispatcherQueue)).HandleAsync);
+        var integration = new IntegrationHandler(Vm, _mgr, new WinUiDispatcher(DispatcherQueue));
+        _pipe = new AppPipeServer(integration.HandleAsync);
         _pipe.Start();
+
+        // Scripts, swiftget-cli and AI assistants (swiftget-cli mcp) use the local API: 127.0.0.1 only, with the token in api.json.
+        try
+        {
+            _api = new LocalApiServer(integration.CreateApi(), _mgr.Store.DataDir);
+            _api.Start();
+        }
+        catch (Exception e) when (e is System.Net.Sockets.SocketException or IOException or UnauthorizedAccessException)
+        {
+            CrashLog.Write(e);
+            _api = null;
+        }
 
         RegisterBrowsers();
     }
@@ -194,6 +208,7 @@ public sealed partial class MainWindow : Window
             _dialogs.CloseAllProgressWindows();
             AppWindow.Hide();
             if (_pipe is not null) await _pipe.DisposeAsync();
+            if (_api is not null) await _api.DisposeAsync();
             _tray?.Dispose();
             _toasts?.Dispose();
             Vm.Dispose();

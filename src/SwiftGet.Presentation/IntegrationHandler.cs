@@ -68,6 +68,24 @@ public sealed class IntegrationHandler(MainViewModel main, DownloadManager mgr, 
         => CaptureRules.From(mgr.Settings) with { VideoButton = mgr.Settings.CaptureVideoButton && mgr.VideoTools.Available };
 
     /// <summary>Runs <paramref name="action"/> on the UI thread and waits until it has started (not until a dialog closes).</summary>
+    /// <summary>
+    /// Connects the local API to the window: {"interactive":true} adds open the Add dialog (as from the browser),
+    /// and /v1/app/quit closes SwiftGet as File › Exit does.
+    /// </summary>
+    public ApiService CreateApi()
+    {
+        var api = new ApiService(mgr);
+        api.InteractiveAdd = body =>
+        {
+            var url = AppPipe.Str(body, "url")!.Trim();
+            var name = AppPipe.Str(body, "filename");
+            return OnUiAsync(() => _ = main.AddFromBrowserAsync(url, AppPipe.Str(body, "referer"), AppPipe.Str(body, "cookies"),
+                string.IsNullOrWhiteSpace(name) ? null : name, AppPipe.Long(body, "size"), silent: false));
+        };
+        api.Quit = () => ui.Post(main.RequestExit);
+        return api;
+    }
+
     private Task OnUiAsync(Action action)
     {
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

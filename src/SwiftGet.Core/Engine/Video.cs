@@ -49,6 +49,16 @@ public sealed record VideoInfo(string Title, string PageUrl, double? Duration, s
 /// <summary>Asks yt-dlp what a page offers (<c>yt-dlp -J</c>) and turns its formats into a short list of choices.</summary>
 public static class VideoProbe
 {
+    /// <summary>yt-dlp format for a quality word of the API and console tool: best, 1080, 720, 480, 360, audio.</summary>
+    public static string SelectorFor(string? quality, bool canMerge)
+    {
+        var q = (quality ?? "best").Trim().ToLowerInvariant().TrimEnd('p');
+        if (q == "audio") return "ba[ext=m4a]/ba/b";
+        if (int.TryParse(q, NumberStyles.None, CultureInfo.InvariantCulture, out var h) && h > 0)
+            return canMerge ? $"bv*[height<={h}]+ba/b[height<={h}]" : $"b[height<={h}]/b";
+        return canMerge ? "bv*+ba/b" : "b";
+    }
+
     public static async Task<VideoInfo> GetInfoAsync(VideoTools tools, string url, string? referrer, CancellationToken ct)
     {
         if (!tools.Available) throw new DownloadException("yt-dlp was not found (it belongs in the Tools folder next to SwiftGet.exe)", false);
@@ -206,7 +216,9 @@ public sealed class VideoDownloader(DownloadItem item, VideoTools tools, Func<lo
         SetStatus(DownloadStatus.Connecting);
         Directory.CreateDirectory(item.Directory);
 
-        var stem = Path.GetFileNameWithoutExtension(string.IsNullOrWhiteSpace(item.FileName) ? "video" : item.FileName);
+        // No name chosen (added through the API or the console): the video's title.
+        var template = string.IsNullOrWhiteSpace(item.FileName) ? "%(title).150B.%(ext)s"
+            : Path.GetFileNameWithoutExtension(item.FileName).Replace("%", "%%") + ".%(ext)s";
         var args = new List<string>
         {
             "--newline", "--no-colors", "--no-playlist", "--progress", "--no-quiet", "--no-mtime",
@@ -215,7 +227,7 @@ public sealed class VideoDownloader(DownloadItem item, VideoTools tools, Func<lo
             "--no-simulate",
             "-f", string.IsNullOrWhiteSpace(item.VideoFormat) ? (tools.Ffmpeg is null ? "b" : "bv*+ba/b") : item.VideoFormat,
             "-P", item.Directory,
-            "-o", stem.Replace("%", "%%") + ".%(ext)s",
+            "-o", template,
         };
         if (tools.Ffmpeg is not null)
         {

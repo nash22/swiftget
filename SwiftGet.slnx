@@ -3,6 +3,7 @@
     <Project Path="src/SwiftGet.App/SwiftGet.App.csproj">
       <Platform Project="x64" />
     </Project>
+    <Project Path="src/SwiftGet.Cli/SwiftGet.Cli.csproj" />
     <Project Path="src/SwiftGet.Core/SwiftGet.Core.csproj" />
     <Project Path="src/SwiftGet.Presentation/SwiftGet.Presentation.csproj" />
     <Project Path="src/SwiftGet.Torrents/SwiftGet.Torrents.csproj" />

@@ -93,9 +93,21 @@ public sealed class MonoTorrentEngine : ITorrentEngine
 
     public IDownloader CreateDownloader(DownloadItem item, Action<DownloadItem> changed) => new Downloader(this, item, changed);
 
-    private async Task<TorrentManager> ManagerForAsync(DownloadItem item)
+    private async Task<TorrentManager> ManagerForAsync(DownloadItem item, CancellationToken ct)
     {
-        await _lock.WaitAsync().ConfigureAwait(false);
+        // Added from the API, the console tool or the command line: a magnet or a .torrent on the web. Fetch it once;
+        // from then on the item points at the cached copy, like one added through the Add torrent dialog.
+        if (!Uri.TryCreate(item.Url, UriKind.Absolute, out var u) || !u.IsFile)
+        {
+            var meta = await ReadAsync(item.Url, ct).ConfigureAwait(false);
+            lock (item.SyncRoot)
+            {
+                item.Url = new Uri(meta.CachedTorrentPath).AbsoluteUri;
+                if (string.IsNullOrEmpty(item.FileName)) item.FileName = meta.Name;
+                if (item.TotalBytes <= 0) item.TotalBytes = meta.TotalSize;
+            }
+        }
+        await _lock.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             if (_managers.TryGetValue(item.Id, out var m)) return m;
@@ -129,7 +141,7 @@ public sealed class MonoTorrentEngine : ITorrentEngine
             item.LastTryAt = DateTimeOffset.Now;
             SetStatus(DownloadStatus.Connecting);
             TorrentManager m;
-            try { m = await owner.ManagerForAsync(item).ConfigureAwait(false); }
+            try { m = await owner.ManagerForAsync(item, ct).ConfigureAwait(false); }
             catch (Exception e) when (e is not OperationCanceledException)
             {
                 throw new DownloadException("Could not open the torrent: " + e.Message, false, e);

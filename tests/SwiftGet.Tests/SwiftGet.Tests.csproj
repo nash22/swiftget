@@ -14,5 +14,7 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="..\..\src\SwiftGet.Core\SwiftGet.Core.csproj" />
     <ProjectReference Include="..\..\src\SwiftGet.Presentation\SwiftGet.Presentation.csproj" />
+    <!-- Built and copied next to the tests, which run it as a real process (CliProcessTests). -->
+    <ProjectReference Include="..\..\src\SwiftGet.Cli\SwiftGet.Cli.csproj" />
   </ItemGroup>
 </Project>

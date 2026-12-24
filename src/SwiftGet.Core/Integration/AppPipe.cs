@@ -101,8 +101,12 @@ public static class AppPipe
     public static long Long(JsonObject? o, string key)
     {
         if (o?[key] is not JsonValue v) return 0;
+        // Parsed JSON gives numbers of any type; objects built in code keep the CLR type they were made from.
         if (v.TryGetValue<long>(out var l)) return l;
+        if (v.TryGetValue<int>(out var i)) return i;
         if (v.TryGetValue<double>(out var d)) return (long)d;
+        if (v.TryGetValue<float>(out var f)) return (long)f;
+        if (v.TryGetValue<decimal>(out var m)) return (long)m;
         return 0;
     }
 
