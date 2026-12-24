@@ -52,7 +52,7 @@
                 <Button Grid.Column="1" Content="Browse..." VerticalAlignment="Bottom" Click="BrowseRoot_Click" />
             </Grid>
             <TextBlock Text="Folder for a category (leave empty to use the folder above)" FontSize="12.5"
-                       Foreground="{StaticResource ClassicSubTextBrush}" />
+                       Foreground="{ThemeResource ClassicSubTextBrush}" />
             <ItemsControl ItemsSource="{x:Bind Vm.Folders}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:CategoryFolderViewModel">
@@ -91,10 +91,10 @@
                 <TextBox Grid.Column="1" Header="Sites whose downloads stay in the browser" PlaceholderText="example.com, intranet.local"
                          IsSpellCheckEnabled="False" Text="{x:Bind Vm.CaptureExcludeSites, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
             </Grid>
-            <Border Background="#F5F5F5" BorderBrush="#E3E3E3" BorderThickness="1" CornerRadius="4" Padding="10,8">
+            <Border Background="{ThemeResource ClassicPanelBrush}" BorderBrush="{ThemeResource ClassicColumnLineBrush}" BorderThickness="1" CornerRadius="4" Padding="10,8">
                 <StackPanel Spacing="6">
                     <TextBlock Text="{x:Bind Vm.BrowserStatus}" TextWrapping="Wrap" FontSize="12.5" />
-                    <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{StaticResource ClassicSubTextBrush}"
+                    <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{ThemeResource ClassicSubTextBrush}"
                                Text="Add the SwiftGet extension once. Chrome, Edge, Brave, Vivaldi, Opera: open the browser's Extensions page, turn on Developer mode, choose Load unpacked and pick the Chromium folder. Firefox: open about:debugging, This Firefox, Load Temporary Add-on, and pick manifest.json in the Firefox folder." />
                     <Button Content="Show the extension folder" Click="ShowExtension_Click" />
                 </StackPanel>
@@ -112,8 +112,8 @@
                            Value="{x:Bind Vm.TorrentUploadLimitKBps, Mode=TwoWay}" />
             </Grid>
             <CheckBox Content="Show a 'Download video' button on video pages (browser extension)" IsChecked="{x:Bind Vm.CaptureVideoButton, Mode=TwoWay}" />
-            <TextBlock Text="{x:Bind Vm.VideoStatus}" FontSize="12.5" TextWrapping="Wrap" Foreground="{StaticResource ClassicSubTextBrush}" />
-            <TextBlock Text="{x:Bind Vm.TorrentStatus}" FontSize="12.5" TextWrapping="Wrap" Foreground="{StaticResource ClassicSubTextBrush}" />
+            <TextBlock Text="{x:Bind Vm.VideoStatus}" FontSize="12.5" TextWrapping="Wrap" Foreground="{ThemeResource ClassicSubTextBrush}" />
+            <TextBlock Text="{x:Bind Vm.TorrentStatus}" FontSize="12.5" TextWrapping="Wrap" Foreground="{ThemeResource ClassicSubTextBrush}" />
 
             <TextBlock Text="General" Style="{StaticResource SectionStyle}" />
             <CheckBox Content="Keep running in the notification area when the window is closed" IsChecked="{x:Bind Vm.CloseToTray, Mode=TwoWay}" />
@@ -121,6 +121,12 @@
                       IsChecked="{x:Bind Vm.MonitorClipboard, Mode=TwoWay}" />
             <CheckBox Content="Show Windows notifications (finished and failed downloads, finished queues)"
                       IsChecked="{x:Bind Vm.ShowNotifications, Mode=TwoWay}" />
+            <CheckBox Content="Start SwiftGet when I sign in to Windows (in the notification area)"
+                      IsChecked="{x:Bind Vm.StartWithWindows, Mode=TwoWay}" Visibility="{x:Bind Vm.HasWindowsShell}" />
+            <CheckBox Content="Open .torrent files and magnet links with SwiftGet"
+                      IsChecked="{x:Bind Vm.OpensTorrents, Mode=TwoWay}" Visibility="{x:Bind Vm.HasWindowsShell}" />
+            <ComboBox Header="Look (applies the next time SwiftGet starts)" MinWidth="240"
+                      ItemsSource="{x:Bind Vm.ThemeNames}" SelectedIndex="{x:Bind Vm.ThemeIndex, Mode=TwoWay}" />
 
             <TextBlock Text="Windows" Style="{StaticResource SectionStyle}" />
             <CheckBox Content="Show the progress window when a download starts" IsChecked="{x:Bind Vm.ShowProgressWindow, Mode=TwoWay}" />

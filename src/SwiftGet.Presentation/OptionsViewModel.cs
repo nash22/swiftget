@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using SwiftGet.Core;
+using SwiftGet.Core.Integration;
 using SwiftGet.Core.Models;
 
 namespace SwiftGet.Presentation;
@@ -19,12 +20,24 @@ public sealed class OptionsViewModel : ObservableObject
     private bool _limiterOn, _showProgress, _showComplete, _closeToTray, _clipboard, _notifications, _capture;
     private string _captureTypes, _excludeSites;
     private double _minKB, _seedRatio, _uploadKB;
-    private bool _videoButton;
+    private bool _videoButton, _startWithWindows, _opensTorrents;
+    private int _themeIndex;
+    private readonly bool _startedWithWindows, _openedTorrents;
+    private readonly WindowsShell? _shell;
     private string _root, _userAgent;
 
-    public OptionsViewModel(DownloadManager mgr)
+    /// <param name="shell">Start with Windows and file types (Windows only; null hides them).</param>
+    public OptionsViewModel(DownloadManager mgr, WindowsShell? shell = null)
     {
         _mgr = mgr;
+        _shell = shell;
+        _themeIndex = Math.Max(0, Themes.ToList().FindIndex(t => t.Equals(mgr.Settings.Theme, StringComparison.OrdinalIgnoreCase)));
+        try
+        {
+            _startWithWindows = _startedWithWindows = shell?.StartWithWindows ?? false;
+            _opensTorrents = _openedTorrents = shell?.OpensTorrents ?? false;
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or IOException or System.Security.SecurityException) { }
         var s = mgr.Settings;
         _connections = s.ConnectionsClamped;
         _maxConcurrent = s.MaxConcurrentClamped;
@@ -70,6 +83,19 @@ public sealed class OptionsViewModel : ObservableObject
     public bool CloseToTray { get => _closeToTray; set => Set(ref _closeToTray, value); }
     public bool MonitorClipboard { get => _clipboard; set => Set(ref _clipboard, value); }
     public bool ShowNotifications { get => _notifications; set => Set(ref _notifications, value); }
+
+    /// <summary>Setting values behind <see cref="ThemeIndex"/>, in the order of <see cref="ThemeNames"/>.</summary>
+    public static readonly IReadOnlyList<string> Themes = ["System", "Light", "Dark"];
+    public IReadOnlyList<string> ThemeNames { get; } = ["Same as Windows", "Light", "Dark"];
+    public int ThemeIndex { get => _themeIndex; set => Set(ref _themeIndex, Math.Clamp(value, 0, Themes.Count - 1)); }
+    /// <summary>True after Save when the theme changed: it applies once SwiftGet starts again.</summary>
+    public bool ThemeChanged { get; private set; }
+
+    public bool HasWindowsShell => _shell is not null;
+    public bool StartWithWindows { get => _startWithWindows; set => Set(ref _startWithWindows, value); }
+    public bool OpensTorrents { get => _opensTorrents; set => Set(ref _opensTorrents, value); }
+    /// <summary>Why a Windows setting could not be changed, after Save (empty when all went well).</summary>
+    public string ShellError { get; private set; } = "";
 
     // ---- Browser integration
     public bool CaptureEnabled { get => _capture; set => Set(ref _capture, value); }
@@ -117,6 +143,21 @@ public sealed class OptionsViewModel : ObservableObject
         s.TorrentSeedRatio = TorrentSeedRatio;
         s.TorrentUploadLimitKBps = (long)TorrentUploadLimitKBps;
         s.CaptureVideoButton = CaptureVideoButton;
+        ThemeChanged = !string.Equals(s.Theme, Themes[ThemeIndex], StringComparison.OrdinalIgnoreCase);
+        s.Theme = Themes[ThemeIndex];
+        if (_shell is not null)
+        {
+            try
+            {
+                // Only what changed: the registry is shared with the installer and maybe another copy of SwiftGet.
+                if (StartWithWindows != _startedWithWindows) _shell.StartWithWindows = StartWithWindows;
+                if (OpensTorrents != _openedTorrents) _shell.OpensTorrents = OpensTorrents;
+            }
+            catch (Exception e) when (e is UnauthorizedAccessException or IOException or System.Security.SecurityException)
+            {
+                ShellError = "Windows did not allow the change: " + e.Message;
+            }
+        }
         foreach (var f in Folders)
         {
             if (string.IsNullOrWhiteSpace(f.Folder)) s.CategoryFolders.Remove(f.Category);

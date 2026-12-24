@@ -18,6 +18,12 @@ public static class UiBrushes
 {
     private static readonly Dictionary<string, SolidColorBrush> Cache = new();
 
+    /// <summary>The dark theme is on (set once at start, before any window).</summary>
+    public static bool Dark { get; set; }
+
+    /// <summary>A colour for the current theme, for things drawn in code (XAML uses the Classic* theme brushes).</summary>
+    public static SolidColorBrush Themed(string light, string dark) => Get(Dark ? dark : light);
+
     public static Color ParseColor(string hex)
     {
         var h = hex.TrimStart('#');
@@ -36,9 +42,9 @@ public static class UiBrushes
 
     public static SolidColorBrush Tone(StatusTone tone) => tone switch
     {
-        StatusTone.Warning => Get("#8A5300"),
-        StatusTone.Error => Get("#C42B1C"),
-        _ => Get("#1A1A1A"),
+        StatusTone.Warning => Themed("#8A5300", "#F7C548"),
+        StatusTone.Error => Themed("#C42B1C", "#FF99A4"),
+        _ => Themed("#1A1A1A", "#E8E8E8"),
     };
 
     public static Visibility Show(bool on) => on ? Visibility.Visible : Visibility.Collapsed;
@@ -219,9 +225,9 @@ public sealed partial class SegmentBar : Grid
     public SegmentBar()
     {
         Height = 18;
-        BorderBrush = UiBrushes.Get("#BFBFBF");
+        BorderBrush = UiBrushes.Themed("#BFBFBF", "#5A5A5A");
         BorderThickness = new Thickness(1);
-        Background = UiBrushes.Get("#F2F2F2");
+        Background = UiBrushes.Themed("#F2F2F2", "#2B2B2B");
         Children.Add(_canvas);
         SizeChanged += (_, _) => Redraw();
     }
@@ -248,7 +254,7 @@ public sealed partial class SegmentBar : Grid
                 _canvas.Children.Add(r);
             }
             // A thin mark where each part starts.
-            var mark = new Rectangle { Width = 1, Height = h, Fill = UiBrushes.Get(b.Active ? "#0B4F8A" : "#FFFFFF") };
+            var mark = new Rectangle { Width = 1, Height = h, Fill = b.Active ? UiBrushes.Themed("#0B4F8A", "#99D1FF") : UiBrushes.Themed("#FFFFFF", "#1F1F1F") };
             Canvas.SetLeft(mark, x);
             _canvas.Children.Add(mark);
         }

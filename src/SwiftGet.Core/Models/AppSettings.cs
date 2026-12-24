@@ -45,6 +45,9 @@ public sealed class AppSettings
     /// <summary>The "Download video" button the extension adds to video pages.</summary>
     public bool CaptureVideoButton { get; set; } = true;
 
+    /// <summary>"System" (follow Windows), "Light" or "Dark". Applied when SwiftGet starts.</summary>
+    public string Theme { get; set; } = "System";
+
     /// <summary>Saved list column widths, by column key.</summary>
     public Dictionary<string, double> ColumnWidths { get; set; } = new();
     public string SortColumn { get; set; } = "";

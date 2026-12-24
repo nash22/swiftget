@@ -145,7 +145,7 @@ public sealed class DialogService(MainWindow window, DownloadManager manager, IS
         panel.Children.Add(new TextBlock
         {
             Text = "Unfinished parts are deleted.",
-            Foreground = Controls.UiBrushes.Get("#5C5C5C"),
+            Foreground = Controls.UiBrushes.Themed("#5C5C5C", "#ABABAB"),
             FontSize = 12.5,
         });
         if (anyFinished) panel.Children.Add(also);

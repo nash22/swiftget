@@ -68,6 +68,11 @@ jobs:
           -r win-${{ matrix.arch == 'x64' && 'x64' || 'arm64' }} -p:Platform=${{ matrix.arch }}
           -o out/SwiftGet
 
+      - name: Console tool (swiftget-cli.exe) next to SwiftGet.exe
+        run: >
+          dotnet publish src/SwiftGet.Cli/SwiftGet.Cli.csproj -c Release
+          -r win-${{ matrix.arch == 'x64' && 'x64' || 'arm64' }} --self-contained -o out/SwiftGet
+
       - name: Third-party notices
         shell: pwsh
         run: Copy-Item THIRD-PARTY-NOTICES.md out/SwiftGet/
@@ -87,7 +92,48 @@ jobs:
           Stop-Process -Id $p.Id -Force
           Remove-Item -Recurse -Force out/SwiftGet/data, out/SwiftGet/portable -ErrorAction SilentlyContinue
 
+      - name: Installer (NSIS) and portable zip
+        shell: pwsh
+        run: |
+          $arch = '${{ matrix.arch }}'.ToLower()
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue) -and -not (Test-Path 'C:\Program Files (x86)\NSIS\makensis.exe')) {
+            choco install nsis -y --no-progress
+          }
+          python tools/build_installer.py --stage out/SwiftGet --version 3.0.0 --arch $arch --out "dist/SwiftGet-3.0.0-$arch-setup.exe"
+          New-Item -ItemType File -Force out/SwiftGet/portable | Out-Null
+          Compress-Archive -Path out/SwiftGet/* -DestinationPath "dist/SwiftGet-3.0.0-$arch-portable.zip"
+          Remove-Item out/SwiftGet/portable
+          Get-ChildItem dist
+
+      - name: Install, use the console tool against the running app, uninstall
+        if: matrix.arch == 'x64'
+        shell: pwsh
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\SwiftGet"
+          Start-Process dist/SwiftGet-3.0.0-x64-setup.exe -ArgumentList '/S' -Wait
+          foreach ($f in 'SwiftGet.exe', 'swiftget-cli.exe', 'Uninstall.exe', 'Tools\yt-dlp.exe', 'Extension\Chromium\manifest.json') {
+            if (-not (Test-Path "$dir\$f")) { throw "$f was not installed" }
+          }
+          & "$dir\swiftget-cli.exe" --version
+          # add starts SwiftGet in the tray when it is not running, then talks to its local API.
+          & "$dir\swiftget-cli.exe" add https://www.example.com/ --paused
+          if ($LASTEXITCODE -ne 0) { throw "swiftget-cli add failed ($LASTEXITCODE)" }
+          & "$dir\swiftget-cli.exe" list
+          & "$dir\swiftget-cli.exe" status
+          if ($LASTEXITCODE -ne 0) { throw "swiftget-cli status failed ($LASTEXITCODE)" }
+          $tools = '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | & "$dir\swiftget-cli.exe" mcp
+          if (-not ($tools | Select-String list_downloads)) { throw "MCP server did not list its tools: $tools" }
+          & "$dir\swiftget-cli.exe" quit
+          Start-Sleep -Seconds 5
+          $log = "$env:LOCALAPPDATA\SwiftGet\errors.log"
+          if (Test-Path $log) { Get-Content $log }
+          if ((Get-ItemProperty 'HKCU:\Software\Classes\magnet\shell\open\command').'(default)' -notlike '*SwiftGet.exe*') { throw "magnet: not registered" }
+          Start-Process "$dir\Uninstall.exe" -ArgumentList '/S', "_?=$dir" -Wait
+          if (Test-Path "$dir\SwiftGet.exe") { throw "SwiftGet.exe was not removed" }
+          if (Test-Path 'HKCU:\Software\Classes\magnet') { throw "magnet: was not removed" }
+          Write-Host "Install, console tool, MCP and uninstall: OK"
+
       - uses: actions/upload-artifact@v4
         with:
           name: SwiftGet-3.0.0-${{ matrix.arch }}
-          path: out/SwiftGet
+          path: dist/*

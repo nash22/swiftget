@@ -51,7 +51,7 @@
         <TextBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" Height="58" AcceptsReturn="True" TextWrapping="Wrap"
                  Text="{x:Bind Vm.Description, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
-        <Border Grid.Row="5" Grid.ColumnSpan="3" Background="#F5F5F5" BorderBrush="#E3E3E3" BorderThickness="1" CornerRadius="4" Padding="10,8">
+        <Border Grid.Row="5" Grid.ColumnSpan="3" Background="{ThemeResource ClassicPanelBrush}" BorderBrush="{ThemeResource ClassicColumnLineBrush}" BorderThickness="1" CornerRadius="4" Padding="10,8">
             <Grid ColumnSpacing="10">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -64,7 +64,7 @@
                     <TextBlock Text="{x:Bind Vm.FileName, Mode=OneWay}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <ProgressRing IsActive="{x:Bind Vm.IsProbing, Mode=OneWay}" Width="12" Height="12" />
-                        <TextBlock FontSize="12" Foreground="{StaticResource ClassicSubTextBrush}" TextTrimming="CharacterEllipsis">
+                        <TextBlock FontSize="12" Foreground="{ThemeResource ClassicSubTextBrush}" TextTrimming="CharacterEllipsis">
                             <Run Text="{x:Bind Vm.SizeText, Mode=OneWay}" /><Run Text="  " /><Run Text="{x:Bind Vm.InfoText, Mode=OneWay}" />
                         </TextBlock>
                     </StackPanel>
@@ -76,6 +76,6 @@
         </Border>
 
         <TextBlock Grid.Row="6" Grid.ColumnSpan="3" Text="{x:Bind Vm.DuplicateText, Mode=OneWay}" TextWrapping="Wrap"
-                   Foreground="#8A5300" FontSize="12.5" Visibility="{x:Bind Vm.HasDuplicate, Mode=OneWay}" />
+                   Foreground="{ThemeResource ClassicWarningTextBrush}" FontSize="12.5" Visibility="{x:Bind Vm.HasDuplicate, Mode=OneWay}" />
     </Grid>
 </ContentDialog>

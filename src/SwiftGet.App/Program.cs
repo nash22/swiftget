@@ -20,6 +20,7 @@ namespace SwiftGet.App;
 public static partial class Program
 {
     private const string InstanceKey = "SwiftGet.Main";
+    private static Mutex? _running;
 
     [STAThread]
     private static int Main(string[] args)
@@ -39,6 +40,8 @@ public static partial class Program
         WinRT.ComWrappersSupport.InitializeComWrappers();
         if (RedirectedToRunningInstance()) return 0;
         App.StartupCommand = command;
+        // Held while the app runs, so the installer can tell that SwiftGet is open (same name as SwiftGet 2).
+        _running = new Mutex(false, "SwiftGetRunning");
 
         Application.Start(_ =>
         {

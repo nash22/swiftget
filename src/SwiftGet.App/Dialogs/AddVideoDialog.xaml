@@ -15,8 +15,8 @@
     </ContentDialog.Resources>
 
     <StackPanel Width="640" Spacing="10">
-        <TextBlock Text="{x:Bind Vm.Url}" FontSize="12.5" Foreground="#0063B1" TextTrimming="CharacterEllipsis" IsTextSelectionEnabled="True" />
-        <Border Background="#F5F5F5" BorderBrush="#E3E3E3" BorderThickness="1" CornerRadius="4" Padding="10,8">
+        <TextBlock Text="{x:Bind Vm.Url}" FontSize="12.5" Foreground="{ThemeResource ClassicLinkBrush}" TextTrimming="CharacterEllipsis" IsTextSelectionEnabled="True" />
+        <Border Background="{ThemeResource ClassicPanelBrush}" BorderBrush="{ThemeResource ClassicColumnLineBrush}" BorderThickness="1" CornerRadius="4" Padding="10,8">
             <Grid ColumnSpacing="10">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -28,7 +28,7 @@
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <ProgressRing IsActive="{x:Bind Vm.IsLoading, Mode=OneWay}" Width="12" Height="12" />
                         <TextBlock Text="{x:Bind Vm.StatusText, Mode=OneWay}" FontSize="12" TextWrapping="Wrap"
-                                   Foreground="{StaticResource ClassicSubTextBrush}" />
+                                   Foreground="{ThemeResource ClassicSubTextBrush}" />
                     </StackPanel>
                 </StackPanel>
             </Grid>

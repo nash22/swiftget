@@ -39,7 +39,7 @@
                     Command="{x:Bind Vm.LoadCommand}" />
         </Grid>
 
-        <Border Grid.Row="1" Background="#F5F5F5" BorderBrush="#E3E3E3" BorderThickness="1" CornerRadius="4" Padding="10,8">
+        <Border Grid.Row="1" Background="{ThemeResource ClassicPanelBrush}" BorderBrush="{ThemeResource ClassicColumnLineBrush}" BorderThickness="1" CornerRadius="4" Padding="10,8">
             <Grid ColumnSpacing="10">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -51,17 +51,17 @@
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <ProgressRing IsActive="{x:Bind Vm.IsLoading, Mode=OneWay}" Width="12" Height="12" />
                         <TextBlock Text="{x:Bind Vm.StatusText, Mode=OneWay}" FontSize="12" TextWrapping="Wrap"
-                                   Foreground="{StaticResource ClassicSubTextBrush}" />
+                                   Foreground="{ThemeResource ClassicSubTextBrush}" />
                     </StackPanel>
                 </StackPanel>
             </Grid>
         </Border>
 
-        <ListView Grid.Row="2" Height="240" BorderBrush="#D0D0D0" BorderThickness="1" SelectionMode="None"
+        <ListView Grid.Row="2" Height="240" BorderBrush="{ThemeResource ClassicBorderBrush}" BorderThickness="1" SelectionMode="None"
                   ItemsSource="{x:Bind Vm.Files}" ItemContainerStyle="{StaticResource ClassicRowStyle}">
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="vm:TorrentFileRow">
-                    <Grid ColumnSpacing="6" Padding="4,0,8,0" BorderBrush="{StaticResource ClassicRowLineBrush}" BorderThickness="0,0,0,1">
+                    <Grid ColumnSpacing="6" Padding="4,0,8,0" BorderBrush="{ThemeResource ClassicRowLineBrush}" BorderThickness="0,0,0,1">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />

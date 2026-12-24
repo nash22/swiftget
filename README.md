@@ -4,9 +4,10 @@ A rewrite of SwiftGet in C# with a native Windows 11 interface (WinUI 3, Windows
 classic download-manager layout: menu bar, big toolbar, Categories tree, and a list with
 File Name · Q · Size · Status · Time left · Transfer rate · Last Try Date · Description.
 
-Done so far: **step 1** (download engine and main window), **step 2** (tray icon, clipboard monitoring,
-browser extension, command line, notifications) and **step 3** (FTP/FTPS, open directories, video pages, torrents).
-The local API, MCP server and an installer come next (see the end of this file).
+Done: **step 1** (download engine and main window), **step 2** (tray icon, clipboard monitoring,
+browser extension, command line, notifications), **step 3** (FTP/FTPS, open directories, video pages, torrents),
+**step 4** (local API, `swiftget-cli` console tool, MCP server for AI assistants) and **step 5** (installer,
+Start with Windows, .torrent and magnet links, dark mode).
 
 ## What works in this step
 
@@ -103,6 +104,60 @@ seeding. Built on MonoTorrent.
 
 The tree has Torrents and Videos nodes; Options has the seed ratio, a torrent upload limit and the video-button switch.
 
+## Step 4: local API, console tool, MCP server
+
+SwiftGet 3 keeps SwiftGet 2's local API exactly, so scripts written for SwiftGet 2 keep working:
+`http://127.0.0.1:<port>/v1/...` with the token from `%LOCALAPPDATA%\SwiftGet\api.json` in the
+`X-SwiftGet-Token` header. Only this PC can connect, and only with the token, so web pages cannot use it.
+
+| Call | What it does |
+|---|---|
+| `GET /v1/status` | app, version, counts per status, total speed |
+| `GET /v1/downloads`, `GET /v1/downloads/{id}` | the list, or one download (id, its first 4+ characters, or the file name) |
+| `POST /v1/downloads` | add: `url`, `filename`, `folder`, `start`, `queue`, `kind` (file/video/torrent), `quality`, `checksum`, `referer`, `cookies`, `description`, `interactive` (opens the Add dialog) |
+| `POST /v1/downloads/{id}/pause\|resume\|redownload`, `DELETE /v1/downloads/{id}?delete_file=1` | control one download |
+| `POST /v1/all/pause\|resume` | everything |
+| `GET /v1/queues`, `POST /v1/queues/{name}/start\|stop` | queues by name or id |
+| `GET\|PUT /v1/speed-limit` | `{"enabled": true, "kbps": 500}` |
+| `GET /v1/capture-rules`, `POST /v1/app/quit` | browser rules; close SwiftGet |
+
+**swiftget-cli.exe** (next to SwiftGet.exe) uses it from a console or a script. `add` starts SwiftGet in the tray
+if it is not running. Exit codes: 0 done, 1 failed, 2 wrong usage, 3 SwiftGet is not running.
+
+```powershell
+swiftget-cli add https://example.com/big.iso --queue "Main queue"
+swiftget-cli add "https://video.site/watch?v=..." --kind video --quality 720
+swiftget-cli add "magnet:?xt=urn:btih:..." --paused
+swiftget-cli list                  # or: list --status downloading --json
+swiftget-cli wait big.iso          # exit 0 when finished, 1 when it failed
+swiftget-cli pause all ; swiftget-cli resume 3f2a
+swiftget-cli limit 2M ; swiftget-cli limit off
+swiftget-cli get https://example.com/file.zip -o D:\Downloads -c 8   # downloads here and now, no app needed
+```
+
+**MCP server** for AI assistants (Claude Desktop, Claude Code, VS Code…): `swiftget-cli mcp` speaks MCP over
+stdio with the same tools as SwiftGet 2 (`list_downloads`, `get_download`, `add_download`, `pause_download`,
+`resume_download`, `remove_download`, `list_queues`, `start_queue`, `stop_queue`) plus `set_speed_limit`.
+For Claude Desktop, add to `claude_desktop_config.json`:
+
+```json
+{ "mcpServers": { "swiftget": { "command": "C:\\Users\\<you>\\AppData\\Local\\Programs\\SwiftGet\\swiftget-cli.exe", "args": ["mcp"] } } }
+```
+
+## Step 5: installer, Start with Windows, file types, dark mode
+
+- **SwiftGet-3.0.0-x64-setup.exe** (and ARM64): installs for the current user, no administrator rights, into
+  `%LOCALAPPDATA%\Programs\SwiftGet`, the same place as SwiftGet 2, which it replaces (settings of SwiftGet 2 stay in
+  `%APPDATA%\SwiftGet`; SwiftGet 3 starts with its own list). Parts: the app and swiftget-cli, the video tools
+  (yt-dlp and ffmpeg), a desktop shortcut, .torrent files and magnet links, Start with Windows. A running SwiftGet
+  is closed first (`swiftget-cli quit`). The uninstaller removes only the files it installed, undoes the file types
+  and the browsers' native-host entries, and asks whether to delete the settings and list too. Silent: `/S`.
+- A **portable zip** of the same build is next to the installer (it has the `portable` file: data stays beside the program).
+- **Options › General**: Start SwiftGet when I sign in to Windows; Open .torrent files and magnet links with
+  SwiftGet (the same registry entries as the installer, so either place can change them); **Look**: Same as Windows,
+  Light or Dark. The dark theme covers the main window, dialogs, the progress window and its title bars; it applies
+  the next time SwiftGet starts.
+
 ## Build
 
 Requirements: Windows 10 1809 or later, the [.NET 10 SDK](https://dotnet.microsoft.com/download), and Visual Studio 2022/2026 with
@@ -118,32 +173,43 @@ dotnet publish src/SwiftGet.App/SwiftGet.App.csproj -c Release -r win-x64 -p:Pla
 out\SwiftGet\SwiftGet.exe
 ```
 
-For ARM64 PCs use `-r win-arm64 -p:Platform=ARM64`.
+For ARM64 PCs use `-r win-arm64 -p:Platform=ARM64`. The console tool goes into the same folder:
+`dotnet publish src/SwiftGet.Cli -c Release -r win-x64 --self-contained -o out/SwiftGet`.
 
-The GitHub workflow in `.github/workflows/windows.yml` runs the tests on Windows and Linux, builds x64 and ARM64,
-starts the x64 build once to check it runs, and uploads both folders as artifacts.
+The installer needs NSIS 3 (`winget install NSIS.NSIS` or `choco install nsis`):
+
+```powershell
+python tools/build_installer.py --stage out/SwiftGet --version 3.0.0 --arch x64 --out dist/SwiftGet-3.0.0-x64-setup.exe
+```
+
+The GitHub workflow in `.github/workflows/windows.yml` runs the tests on Windows and Linux, builds x64 and ARM64
+with yt-dlp and ffmpeg, starts the x64 build once, builds both installers and portable zips, then installs the x64
+one, drives the installed app with swiftget-cli and its MCP server, uninstalls it, and uploads everything.
 
 ## Layout
 
 ```
-src/SwiftGet.Core           the engine: no Windows or UI code, no NuGet packages
-  Engine/HttpDownloader.cs    segmented download with work stealing, resume, per-connection retries
+src/SwiftGet.Core           the engine: no Windows UI code, no NuGet packages
+  Engine/SegmentedDownloader  parts, connections, resume for any IRangeSource (HttpSource, FtpSource)
   Engine/Probe.cs             first request: size, name, resume support
   Engine/SpeedLimiter.cs      token bucket shared by all connections
+  Engine/Ftp.cs               FTP/FTPS client; Engine/DirectoryScanner.cs open directories; Engine/Video.cs yt-dlp
+  Integration/                browser rules, native messaging host, app pipe, command line, host registration,
+                              local API (Api.cs), MCP server (Mcp.cs), console tool (ConsoleTool.cs), WindowsShell.cs
   DownloadManager.cs          the list: queues, schedules, retries, speeds, saving
 src/SwiftGet.Presentation   view models for every window and dialog (plain .NET, tested)
 src/SwiftGet.App            the WinUI 3 app: XAML, controls, dialogs, Windows services
-  Engine/SegmentedDownloader  parts, connections, resume for any IRangeSource (HttpSource, FtpSource)
-  Engine/Ftp.cs               FTP/FTPS client; Engine/DirectoryScanner.cs open directories; Engine/Video.cs yt-dlp
-  Integration/                browser rules, native messaging host, app pipe, command line, host registration
+src/SwiftGet.Cli            swiftget-cli.exe: the console tool and MCP server
 src/SwiftGet.Torrents       torrents on MonoTorrent (behind the core's ITorrentEngine)
-tests/SwiftGet.Tests        67 tests against real local web and FTP servers and yt-dlp (no test framework needed)
+tests/SwiftGet.Tests        78 tests against real local web and FTP servers, yt-dlp and the console tool as a process
+installer/, tools/          the NSIS installer script and its builder
 extension/                  the browser extension (Chromium and Firefox), shipped next to SwiftGet.exe
 ```
 
 Everything the window does is in the view models, so it is covered by the tests; the XAML only displays it.
 
-## Next steps of the rewrite
+## Still to come
 
-1. Local API and MCP server, a console command-line tool.
-2. Installer (MSIX and a classic setup.exe, start with Windows), Dark mode and the Windows 11 styled variant of the layout.
+- The Windows 11 styled variant of the layout (from the design canvas), as a View option.
+- Importing SwiftGet 2's download list and settings on first start.
+- Signing the installer and the program (needs a code-signing certificate).

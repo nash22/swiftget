@@ -9,9 +9,25 @@ public partial class App : Application
 {
     private static MainWindow? _window;
 
+    private readonly Store _store;
+    private readonly Core.Models.AppSettings _settings;
+
     public App()
     {
+        _store = new Store(AppPaths.DataDirectory());
+        CrashLog.Folder = _store.DataDir;
+        _settings = _store.LoadSettings();
         InitializeComponent();
+        // The theme can only be chosen here, before the first window; "System" is read from Windows once, so
+        // everything (XAML and the colours drawn in code) stays in one theme until SwiftGet starts again.
+        bool dark = false;
+        try
+        {
+            dark = WindowsShell.UseDark(_settings.Theme, () => WindowsShell.AppsUseDarkMode(new WindowsUserRegistry()));
+        }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { }
+        RequestedTheme = dark ? ApplicationTheme.Dark : ApplicationTheme.Light;
+        Controls.UiBrushes.Dark = dark;
         UnhandledException += (_, e) =>
         {
             CrashLog.Write(e.Exception);
@@ -29,9 +45,8 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        var store = new Store(AppPaths.DataDirectory());
-        CrashLog.Folder = store.DataDir;
-        var settings = store.LoadSettings();
+        var store = _store;
+        var settings = _settings;
         Manager = new DownloadManager(store, settings);
         try
         {

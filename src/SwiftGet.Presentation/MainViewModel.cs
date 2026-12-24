@@ -103,6 +103,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Where the browser extension is shipped and whether the browsers know the native host (set by the app).</summary>
     public string ExtensionFolder { get; set; } = "";
+    /// <summary>Start with Windows and file types (set by the app on Windows).</summary>
+    public Core.Integration.WindowsShell? WindowsShell { get; set; }
     public string BrowserStatus { get; set; } = "";
 
     public bool CloseToTray => _mgr.Settings.CloseToTray;
@@ -647,9 +649,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private async Task OptionsAsync()
     {
-        var vm = new OptionsViewModel(_mgr) { ExtensionFolder = ExtensionFolder, BrowserStatus = BrowserStatus };
+        var vm = new OptionsViewModel(_mgr, WindowsShell) { ExtensionFolder = ExtensionFolder, BrowserStatus = BrowserStatus };
         await _dialogs.ShowOptionsAsync(vm);
-        if (vm.Saved) UpdateStatus();
+        if (!vm.Saved) return;
+        UpdateStatus();
+        if (vm.ShellError.Length > 0) await _dialogs.ShowMessageAsync("Options", vm.ShellError);
+        else if (vm.ThemeChanged) await _dialogs.ShowMessageAsync("Options", "The new look applies the next time SwiftGet starts.");
     }
 
     private void ToggleLimiter()

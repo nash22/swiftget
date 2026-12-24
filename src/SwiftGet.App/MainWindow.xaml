@@ -6,7 +6,7 @@
     xmlns:controls="using:SwiftGet.App.Controls"
     xmlns:vm="using:SwiftGet.Presentation">
 
-    <Grid x:Name="Root" Background="{StaticResource ClassicWindowBrush}">
+    <Grid x:Name="Root" Background="{ThemeResource ClassicWindowBrush}">
         <Grid.KeyboardAccelerators>
             <KeyboardAccelerator Modifiers="Control" Key="N" Invoked="AddUrl_Invoked" />
             <KeyboardAccelerator Modifiers="Control" Key="L" Invoked="Limiter_Invoked" />
@@ -65,13 +65,13 @@
                 </MenuBarItem>
             </MenuBar>
             <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" FontSize="12"
-                       Foreground="{StaticResource ClassicSubTextBrush}" Text="{x:Bind Vm.LimiterText, Mode=OneWay}" />
+                       Foreground="{ThemeResource ClassicSubTextBrush}" Text="{x:Bind Vm.LimiterText, Mode=OneWay}" />
         </Grid>
 
         <!-- Toolbar -->
-        <Grid Grid.Row="1" Background="{StaticResource ClassicToolbarBrush}">
-            <Border BorderBrush="{StaticResource ClassicTopLineBrush}" BorderThickness="0,1,0,0" />
-            <Border BorderBrush="{StaticResource ClassicBorderBrush}" BorderThickness="0,0,0,1" />
+        <Grid Grid.Row="1" Background="{ThemeResource ClassicToolbarBrush}">
+            <Border BorderBrush="{ThemeResource ClassicTopLineBrush}" BorderThickness="0,1,0,0" />
+            <Border BorderBrush="{ThemeResource ClassicBorderBrush}" BorderThickness="0,0,0,1" />
             <ScrollViewer HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Hidden"
                           VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" Padding="6,4,6,6">
                 <StackPanel x:Name="Toolbar" Orientation="Horizontal">
@@ -100,11 +100,22 @@
                                     <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="Transparent" />
                                     <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#9A9A9A" />
                                 </ResourceDictionary>
+                                <ResourceDictionary x:Key="Dark">
+                                    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#1D2E3F" />
+                                    <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#24425E" />
+                                    <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#E8E8E8" />
+                                    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#24425E" />
+                                    <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#2E6AA3" />
+                                    <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#E8E8E8" />
+                                    <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent" />
+                                    <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="Transparent" />
+                                    <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#6E6E6E" />
+                                </ResourceDictionary>
                             </ResourceDictionary.ThemeDictionaries>
                         </ResourceDictionary>
                     </StackPanel.Resources>
 
-                    <Button Style="{StaticResource ToolbarButtonStyle}" Background="#EAF3FC" Command="{x:Bind Vm.AddUrlCommand}"
+                    <Button Style="{StaticResource ToolbarButtonStyle}" Background="{ThemeResource ClassicAccentButtonBrush}" Command="{x:Bind Vm.AddUrlCommand}"
                             ToolTipService.ToolTip="Add a new download (Ctrl+N)">
                         <StackPanel Spacing="5">
                             <controls:ToolIcon Fill="#1E7BD6" Glyph="M16 9v14M9 16h14" />
@@ -191,27 +202,45 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <Grid x:Name="CategoriesPane" BorderBrush="{StaticResource ClassicBorderBrush}" BorderThickness="0,0,1,0">
+            <Grid x:Name="CategoriesPane" BorderBrush="{ThemeResource ClassicBorderBrush}" BorderThickness="0,0,1,0">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="26" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <Grid Background="{StaticResource ClassicPaneHeaderBrush}" BorderBrush="{StaticResource ClassicHeaderLineBrush}"
+                <Grid Background="{ThemeResource ClassicPaneHeaderBrush}" BorderBrush="{ThemeResource ClassicHeaderLineBrush}"
                       BorderThickness="0,0,0,1" Padding="10,0,4,0">
                     <TextBlock Text="Categories" VerticalAlignment="Center" FontSize="12.5" />
                     <Button HorizontalAlignment="Right" VerticalAlignment="Center" Width="20" Height="20" Padding="0"
                             Background="Transparent" BorderThickness="0" Command="{x:Bind Vm.ToggleCategoriesCommand}"
                             ToolTipService.ToolTip="Hide categories (View > Categories shows them again)">
-                        <FontIcon Glyph="&#xE711;" FontSize="9" Foreground="{StaticResource ClassicSubTextBrush}" />
+                        <FontIcon Glyph="&#xE711;" FontSize="9" Foreground="{ThemeResource ClassicSubTextBrush}" />
                     </Button>
                 </Grid>
                 <TreeView x:Name="Tree" Grid.Row="1" ItemsSource="{x:Bind Vm.Tree}" SelectionMode="Single"
                           ItemInvoked="Tree_ItemInvoked" Padding="2,4" CanDragItems="False" CanReorderItems="False">
                     <TreeView.Resources>
-                        <SolidColorBrush x:Key="TreeViewItemBackgroundSelected" Color="#CCE8FF" />
-                        <SolidColorBrush x:Key="TreeViewItemBackgroundSelectedPointerOver" Color="#C4E3FF" />
-                        <SolidColorBrush x:Key="TreeViewItemBackgroundPointerOver" Color="#E5F3FF" />
-                        <SolidColorBrush x:Key="TreeViewItemForegroundSelected" Color="#1A1A1A" />
+                        <ResourceDictionary>
+                          <ResourceDictionary.ThemeDictionaries>
+                            <ResourceDictionary x:Key="Light">
+                                <SolidColorBrush x:Key="TreeViewItemBackgroundSelected" Color="#CCE8FF" />
+                                <SolidColorBrush x:Key="TreeViewItemBackgroundSelectedPointerOver" Color="#C4E3FF" />
+                                <SolidColorBrush x:Key="TreeViewItemBackgroundPointerOver" Color="#E5F3FF" />
+                                <SolidColorBrush x:Key="TreeViewItemForegroundSelected" Color="#1A1A1A" />
+                            </ResourceDictionary>
+                            <ResourceDictionary x:Key="Default">
+                                <SolidColorBrush x:Key="TreeViewItemBackgroundSelected" Color="#CCE8FF" />
+                                <SolidColorBrush x:Key="TreeViewItemBackgroundSelectedPointerOver" Color="#C4E3FF" />
+                                <SolidColorBrush x:Key="TreeViewItemBackgroundPointerOver" Color="#E5F3FF" />
+                                <SolidColorBrush x:Key="TreeViewItemForegroundSelected" Color="#1A1A1A" />
+                            </ResourceDictionary>
+                            <ResourceDictionary x:Key="Dark">
+                                <SolidColorBrush x:Key="TreeViewItemBackgroundSelected" Color="#0F3A5F" />
+                                <SolidColorBrush x:Key="TreeViewItemBackgroundSelectedPointerOver" Color="#144770" />
+                                <SolidColorBrush x:Key="TreeViewItemBackgroundPointerOver" Color="#1D2E3F" />
+                                <SolidColorBrush x:Key="TreeViewItemForegroundSelected" Color="#E8E8E8" />
+                            </ResourceDictionary>
+                          </ResourceDictionary.ThemeDictionaries>
+                        </ResourceDictionary>
                     </TreeView.Resources>
                     <TreeView.ItemTemplate>
                         <DataTemplate x:DataType="vm:CategoryNodeViewModel">
@@ -235,7 +264,7 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <Border Background="{StaticResource ClassicListHeaderBrush}" BorderBrush="{StaticResource ClassicHeaderLineBrush}" BorderThickness="0,0,0,1">
+                    <Border Background="{ThemeResource ClassicListHeaderBrush}" BorderBrush="{ThemeResource ClassicHeaderLineBrush}" BorderThickness="0,0,0,1">
                         <controls:CellsPanel x:Name="HeaderPanel" Height="25" HorizontalAlignment="Left" />
                     </Border>
                     <ListView x:Name="List" Grid.Row="1" ItemsSource="{x:Bind Vm.Rows}" SelectionMode="Extended"
@@ -243,19 +272,47 @@
                               SelectionChanged="List_SelectionChanged" DoubleTapped="List_DoubleTapped"
                               RightTapped="List_RightTapped" KeyDown="List_KeyDown">
                         <ListView.Resources>
-                            <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#CCE8FF" />
-                            <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="#C4E3FF" />
-                            <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="#B8DCFC" />
-                            <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="#E5F3FF" />
-                            <SolidColorBrush x:Key="ListViewItemBackgroundPressed" Color="#D8ECFF" />
-                            <SolidColorBrush x:Key="ListViewItemForegroundSelected" Color="#1A1A1A" />
-                            <SolidColorBrush x:Key="ListViewItemSelectionIndicatorBrush" Color="Transparent" />
-                            <SolidColorBrush x:Key="ListViewItemSelectionIndicatorPointerOverBrush" Color="Transparent" />
-                            <SolidColorBrush x:Key="ListViewItemSelectionIndicatorPressedBrush" Color="Transparent" />
+                            <ResourceDictionary>
+                              <ResourceDictionary.ThemeDictionaries>
+                                <ResourceDictionary x:Key="Light">
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#CCE8FF" />
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="#C4E3FF" />
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="#B8DCFC" />
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="#E5F3FF" />
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundPressed" Color="#D8ECFF" />
+                                    <SolidColorBrush x:Key="ListViewItemForegroundSelected" Color="#1A1A1A" />
+                                    <SolidColorBrush x:Key="ListViewItemSelectionIndicatorBrush" Color="Transparent" />
+                                    <SolidColorBrush x:Key="ListViewItemSelectionIndicatorPointerOverBrush" Color="Transparent" />
+                                    <SolidColorBrush x:Key="ListViewItemSelectionIndicatorPressedBrush" Color="Transparent" />
+                                </ResourceDictionary>
+                                <ResourceDictionary x:Key="Default">
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#CCE8FF" />
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="#C4E3FF" />
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="#B8DCFC" />
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="#E5F3FF" />
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundPressed" Color="#D8ECFF" />
+                                    <SolidColorBrush x:Key="ListViewItemForegroundSelected" Color="#1A1A1A" />
+                                    <SolidColorBrush x:Key="ListViewItemSelectionIndicatorBrush" Color="Transparent" />
+                                    <SolidColorBrush x:Key="ListViewItemSelectionIndicatorPointerOverBrush" Color="Transparent" />
+                                    <SolidColorBrush x:Key="ListViewItemSelectionIndicatorPressedBrush" Color="Transparent" />
+                                </ResourceDictionary>
+                                <ResourceDictionary x:Key="Dark">
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#0F3A5F" />
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="#144770" />
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="#18507E" />
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="#1D2E3F" />
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundPressed" Color="#1A3A57" />
+                                    <SolidColorBrush x:Key="ListViewItemForegroundSelected" Color="#E8E8E8" />
+                                    <SolidColorBrush x:Key="ListViewItemSelectionIndicatorBrush" Color="Transparent" />
+                                    <SolidColorBrush x:Key="ListViewItemSelectionIndicatorPointerOverBrush" Color="Transparent" />
+                                    <SolidColorBrush x:Key="ListViewItemSelectionIndicatorPressedBrush" Color="Transparent" />
+                                </ResourceDictionary>
+                              </ResourceDictionary.ThemeDictionaries>
+                            </ResourceDictionary>
                         </ListView.Resources>
                         <ListView.ItemTemplate>
                             <DataTemplate x:DataType="vm:DownloadRowViewModel">
-                                <Border BorderBrush="{StaticResource ClassicRowLineBrush}" BorderThickness="0,0,0,1" Background="Transparent"
+                                <Border BorderBrush="{ThemeResource ClassicRowLineBrush}" BorderThickness="0,0,0,1" Background="Transparent"
                                         ToolTipService.ToolTip="{x:Bind ToolTip, Mode=OneWay}">
                                     <controls:CellsPanel>
                                         <Grid Padding="8,0,0,0" ColumnSpacing="6">
@@ -305,11 +362,11 @@
         </Grid>
 
         <!-- Status bar -->
-        <Grid Grid.Row="3" Height="24" Padding="10,0" Background="{StaticResource ClassicPaneHeaderBrush}"
-              BorderBrush="{StaticResource ClassicBorderBrush}" BorderThickness="0,1,0,0">
-            <TextBlock VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource ClassicStatusTextBrush}"
+        <Grid Grid.Row="3" Height="24" Padding="10,0" Background="{ThemeResource ClassicPaneHeaderBrush}"
+              BorderBrush="{ThemeResource ClassicBorderBrush}" BorderThickness="0,1,0,0">
+            <TextBlock VerticalAlignment="Center" FontSize="12" Foreground="{ThemeResource ClassicStatusTextBrush}"
                        Text="{x:Bind Vm.StatusText, Mode=OneWay}" />
-            <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource ClassicStatusTextBrush}"
+            <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" Foreground="{ThemeResource ClassicStatusTextBrush}"
                        Text="{x:Bind Vm.SpeedText, Mode=OneWay}" />
         </Grid>
     </Grid>

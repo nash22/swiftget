@@ -21,6 +21,7 @@ public sealed partial class ProgressWindow : Window
         InitializeComponent();
 
         AppWindow.SetIcon(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "SwiftGet.ico"));
+        Services.WindowChrome.ApplyTheme(AppWindow);
         if (AppWindow.Presenter is OverlappedPresenter p)
         {
             p.IsMaximizable = false;

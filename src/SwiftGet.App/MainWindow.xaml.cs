@@ -38,6 +38,7 @@ public sealed partial class MainWindow : Window
 
         Title = "SwiftGet";
         AppWindow.SetIcon(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "SwiftGet.ico"));
+        WindowChrome.ApplyTheme(AppWindow);
         SizeAndCenter(1280, 800);
 
         BuildHeader();
@@ -106,6 +107,10 @@ public sealed partial class MainWindow : Window
         }
 
         RegisterBrowsers();
+
+        // Options › General: Start with Windows, and .torrent files and magnet links (per user, like the installer).
+        var exe = Environment.ProcessPath ?? System.IO.Path.Combine(AppContext.BaseDirectory, "SwiftGet.exe");
+        Vm.WindowsShell = new WindowsShell(new WindowsUserRegistry(), exe) { Changed = WindowChrome.FileTypesChanged };
     }
 
     /// <summary>
@@ -250,7 +255,7 @@ public sealed partial class MainWindow : Window
             var cell = new Grid
             {
                 Background = transparent,
-                BorderBrush = UiBrushes.Get("#E3E3E3"),
+                BorderBrush = UiBrushes.Themed("#E3E3E3", "#3A3A3A"),
                 BorderThickness = new Thickness(0, 0, 1, 0),
             };
             ToolTipService.SetToolTip(cell, "Click to sort; drag the edge to resize");
@@ -258,7 +263,7 @@ public sealed partial class MainWindow : Window
             cell.Children.Add(new ColumnResizeGrip { Column = col });
             var key = col.Key;
             cell.Tapped += (_, _) => Vm.SortBy(key);
-            cell.PointerEntered += (_, _) => cell.Background = UiBrushes.Get("#E5F3FF");
+            cell.PointerEntered += (_, _) => cell.Background = UiBrushes.Themed("#E5F3FF", "#1D2E3F");
             cell.PointerExited += (_, _) => cell.Background = transparent;
             HeaderPanel.Children.Add(cell);
         }
