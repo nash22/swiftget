@@ -38,10 +38,10 @@ public sealed record AddRequest
 /// </summary>
 public sealed class DownloadManager : IAsyncDisposable
 {
-    private sealed class Running(DownloadItem item, HttpDownloader downloader, SpeedLimiter limiter, long startBytes, long startTs)
+    private sealed class Running(DownloadItem item, IDownloader downloader, SpeedLimiter limiter, long startBytes, long startTs)
     {
         public DownloadItem Item { get; } = item;
-        public HttpDownloader Downloader { get; } = downloader;
+        public IDownloader Downloader { get; } = downloader;
         public SpeedLimiter Limiter { get; } = limiter;
         public CancellationTokenSource Cts { get; } = new();
         public Task Task { get; set; } = Task.CompletedTask;
@@ -215,13 +215,16 @@ public sealed class DownloadManager : IAsyncDisposable
 
     // ------------------------------------------------------------------ adding
 
+    /// <summary>Size, name and resume support of an address (http, https, ftp, ftps), without downloading it.</summary>
     public Task<ProbeResult> ProbeAsync(string url, string? referrer = null, string? cookies = null, CancellationToken ct = default)
-        => Prober.ProbeAsync(_http, new RequestInfo(url, referrer, cookies, NullIfEmpty(Settings.UserAgent)), ct);
+        => Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme is "ftp" or "ftps"
+            ? new FtpSource(new DownloadItem { Url = url }, FtpOptions).ProbeAsync(ct)
+            : Prober.ProbeAsync(_http, new RequestInfo(url, referrer, cookies, NullIfEmpty(Settings.UserAgent)), ct);
 
     public DownloadItem Add(AddRequest r)
     {
-        if (!Uri.TryCreate(r.Url.Trim(), UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
-            throw new ArgumentException("Not a valid http or https address", nameof(r));
+        if (!Uri.TryCreate(r.Url.Trim(), UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https" or "ftp" or "ftps"))
+            throw new ArgumentException("Not a valid http, https, ftp or ftps address", nameof(r));
 
         var guessName = string.IsNullOrWhiteSpace(r.FileName) ? FileNames.FromUrl(uri) : FileNames.Sanitize(r.FileName);
         var category = string.IsNullOrWhiteSpace(r.Category) ? Categories.Detect(guessName) : r.Category!;
@@ -599,7 +602,7 @@ public sealed class DownloadManager : IAsyncDisposable
             ReadTimeout = BaseOptions.ReadTimeout,
             ConnectionRetryDelay = BaseOptions.ConnectionRetryDelay,
         };
-        var dl = new HttpDownloader(_http, item, options, [_global, limiter], ReserveName, _time);
+        var dl = CreateDownloader(item, options, limiter);
         dl.StatusChanged += i => ItemChanged?.Invoke(i);
         long bytes;
         lock (item.SyncRoot) bytes = item.DownloadedBytes;
@@ -609,6 +612,22 @@ public sealed class DownloadManager : IAsyncDisposable
         _running[item.Id] = run;
         run.Task = Task.Run(() => RunAsync(run));
     }
+
+    /// <summary>The engine for an item, by the kind of its address.</summary>
+    private IDownloader CreateDownloader(DownloadItem item, DownloadOptions options, SpeedLimiter limiter)
+    {
+        IRangeSource source = Uri.TryCreate(item.Url, UriKind.Absolute, out var u) && u.Scheme is "ftp" or "ftps"
+            ? new FtpSource(item, FtpOptions)
+            : new HttpSource(_http, item);
+        return new SegmentedDownloader(source, item, options, [_global, limiter], ReserveName, _time);
+    }
+
+    /// <summary>Lists the files of an open directory (web folder listing or FTP folder).</summary>
+    public Task<ScanResult> ScanFolderAsync(Uri folder, ScanOptions options, IProgress<ScanProgress>? progress, CancellationToken ct)
+        => new DirectoryScanner(_http, FtpOptions).ScanAsync(folder, options, progress, ct);
+
+    /// <summary>FTP settings (tests accept the test server's self-signed certificate here).</summary>
+    public FtpOptions FtpOptions { get; set; } = new();
 
     private async Task RunAsync(Running run)
     {

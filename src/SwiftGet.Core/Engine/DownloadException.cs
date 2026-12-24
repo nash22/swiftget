@@ -42,7 +42,8 @@ public sealed class DownloadException(string message, bool transient, Exception?
         HttpRequestException h when h.InnerException is System.Security.Authentication.AuthenticationException
             => new("Secure connection failed (certificate or TLS error)", false, e),
         HttpRequestException => new("Connection failed", true, e),
-        TimeoutException => new("Connection timed out", true, e),
+        TimeoutException => new(e.Message.Length > 0 && e.Message != new TimeoutException().Message ? e.Message : "Connection timed out", true, e),
+        SocketException se => new(SocketText(se), true, e),
         IOException io when AtomicFile.IsDiskFull(io) => new("Not enough disk space", false, e),
         IOException io when io.InnerException is SocketException se => new(SocketText(se), true, e),
         // Reading the response body: a reset or an aborted connection surfaces as a plain IOException.

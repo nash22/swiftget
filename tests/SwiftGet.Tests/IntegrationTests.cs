@@ -25,7 +25,7 @@ public static class IntegrationTests
         Assert.True(r.MatchesLink("https://files.invalid/a/b/Big%20Movie.mkv?token=1"), "query string ignored");
         Assert.False(r.MatchesLink("https://files.invalid/page.html"), "html");
         Assert.False(r.MatchesLink("https://files.invalid/a.zip https://files.invalid/b.zip"), "two links");
-        Assert.False(r.MatchesLink("ftp://x.org/a.zip"), "ftp not yet");
+        Assert.True(r.MatchesLink("ftp://x.org/a.zip"), "ftp links too");
         Assert.False(r.MatchesLink("https://cdn.example.com/a.zip"), "excluded site (subdomain)");
         Assert.False(r.MatchesLink("https://files.intranet.local/a.zip"), "excluded site with leading dot");
         Assert.False((r with { Enabled = false }).MatchesLink("https://files.invalid/a.zip"), "switched off");

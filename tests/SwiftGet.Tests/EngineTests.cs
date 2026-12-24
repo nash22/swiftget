@@ -81,7 +81,7 @@ public static class UnitTests
     {
         var item = new DownloadItem { Resumable = true, TotalBytes = 8 << 20 };
         item.Segments.Add(new Segment { Start = 0, End = (8 << 20) - 1, Position = 1 << 20, Claimed = true });
-        var dl = new HttpDownloader(new HttpClient(), item, new DownloadOptions { MinSegmentSize = 1 << 20 }, []);
+        var dl = new SegmentedDownloader(new HttpSource(new HttpClient(), item), item, new DownloadOptions { MinSegmentSize = 1 << 20 }, []);
         var taken = dl.Claim();
         Assert.True(taken is not null, "a part was taken");
         Assert.Equal(2, item.Segments.Count, "parts");

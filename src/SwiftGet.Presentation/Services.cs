@@ -18,6 +18,9 @@ public interface IDialogService
     /// <summary>Asks before deleting. Null = cancel; otherwise whether to delete the files from disk too.</summary>
     Task<bool?> ConfirmDeleteAsync(int count, bool anyFinished);
 
+    /// <summary>"Download a folder". True = Download now, false = Add to queue, null = cancelled.</summary>
+    Task<bool?> ShowOpenDirectoryAsync(OpenDirectoryViewModel vm);
+
     Task ShowOptionsAsync(OptionsViewModel vm);
     Task ShowSchedulerAsync(SchedulerViewModel vm);
 

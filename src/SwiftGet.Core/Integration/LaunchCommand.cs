@@ -102,7 +102,7 @@ public sealed record LaunchCommand
     }
 
     private static bool IsUrl(string? s)
-        => s is not null && Uri.TryCreate(s.Trim(), UriKind.Absolute, out var u) && u.Scheme is "http" or "https";
+        => s is not null && Uri.TryCreate(s.Trim(), UriKind.Absolute, out var u) && u.Scheme is "http" or "https" or "ftp" or "ftps";
 
     public JsonObject ToMessage() => new()
     {

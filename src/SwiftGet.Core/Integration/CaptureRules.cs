@@ -72,7 +72,7 @@ public sealed record CaptureRules
         if (!Enabled || text is null) return false;
         var t = text.Trim();
         if (t.Length == 0 || t.Length > 4096 || t.Any(char.IsWhiteSpace)) return false;
-        if (!Uri.TryCreate(t, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")) return false;
+        if (!Uri.TryCreate(t, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https" or "ftp" or "ftps")) return false;
         return !SiteExcluded(uri) && TypeMatches(ExtensionOf(uri.AbsolutePath));
     }
 }

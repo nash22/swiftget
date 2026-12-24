@@ -53,6 +53,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         DeleteCommand = new AsyncCommand(DeleteAsync, () => _selection.Count > 0, Err);
         DeleteCompletedCommand = new AsyncCommand(() => _mgr.DeleteCompletedAsync(), () => _rows.Values.Any(r => r.IsFinished), Err);
         OptionsCommand = new AsyncCommand(OptionsAsync, null, Err);
+        OpenDirectoryCommand = new AsyncCommand(() => OpenDirectoryAsync(""), null, Err);
         SchedulerCommand = new AsyncCommand(() => _dialogs.ShowSchedulerAsync(new SchedulerViewModel(_mgr)), null, Err);
         StartQueueCommand = new RelayCommand(() => _mgr.StartQueue(TargetQueueId), () => _mgr.GetQueue(TargetQueueId)?.Running == false);
         StopQueueCommand = new RelayCommand(() => _mgr.StopQueue(TargetQueueId), () => _mgr.GetQueue(TargetQueueId)?.Running == true);
@@ -216,6 +217,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public AsyncCommand DeleteCommand { get; }
     public AsyncCommand DeleteCompletedCommand { get; }
     public AsyncCommand OptionsCommand { get; }
+    public AsyncCommand OpenDirectoryCommand { get; }
     public AsyncCommand SchedulerCommand { get; }
     public RelayCommand StartQueueCommand { get; }
     public RelayCommand StopQueueCommand { get; }
@@ -486,7 +488,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private static bool LooksLikeUrl(string? s)
         => s is not null && s.Length < 4096 && !s.Contains('\n')
-           && Uri.TryCreate(s.Trim(), UriKind.Absolute, out var u) && u.Scheme is "http" or "https";
+           && Uri.TryCreate(s.Trim(), UriKind.Absolute, out var u) && u.Scheme is "http" or "https" or "ftp" or "ftps";
 
     /// <summary>Add URL: asks for the address (the clipboard's, if it holds one), then shows the file info dialog.</summary>
     public async Task AddUrlAsync()
@@ -507,6 +509,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             await _dialogs.ShowMessageAsync("Add URL", "That is not a valid http or https address.");
             return;
         }
+        // A folder address ("…/pub/" or an FTP folder) opens "Download a folder" instead.
+        if (Core.Engine.DirectoryScanner.LooksLikeFolder(url) && fileName is null)
+        {
+            await OpenDirectoryAsync(url);
+            return;
+        }
         var vm = new AddDownloadViewModel(_mgr, url, referrer, cookies, fileName, directory, fileSize);
         var probe = vm.ProbeAsync();
         var mode = await _dialogs.ShowFileInfoAsync(vm);
@@ -516,6 +524,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var row = EnsureRow(item);
         if (mode == AddMode.StartNow && _mgr.Settings.ShowProgressWindow) _dialogs.ShowProgress(row);
         try { await probe; } catch (OperationCanceledException) { }
+    }
+
+    /// <summary>"Download a folder": scans an open directory and adds the ticked files to a queue.</summary>
+    public async Task OpenDirectoryAsync(string url)
+    {
+        var vm = new OpenDirectoryViewModel(_mgr, url);
+        if (url.Length > 0) _ = vm.ScanAsync();
+        var start = await _dialogs.ShowOpenDirectoryAsync(vm);
+        if (start is null) return;
+        foreach (var item in vm.Commit(start.Value)) EnsureRow(item);
     }
 
     private void Resume()

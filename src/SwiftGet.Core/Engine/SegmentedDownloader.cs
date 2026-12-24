@@ -20,7 +20,7 @@ public sealed class DownloadOptions
 }
 
 /// <summary>
-/// Downloads one HTTP(S) file over several connections into "name.ext.sgpart", then renames it.
+/// Downloads one file over several connections into "name.ext.sgpart", then renames it.
 /// <para>
 /// The file is split into parts (segments). Each connection takes a free part; when none is free,
 /// it splits the largest unfinished part in two and takes the second half ("work stealing"), so all
@@ -28,11 +28,11 @@ public sealed class DownloadOptions
 /// stopped or failed download continues where it left off.
 /// </para>
 /// </summary>
-public sealed class HttpDownloader
+public sealed class SegmentedDownloader : IDownloader
 {
     private const int BufferSize = 64 * 1024;
 
-    private readonly HttpClient _client;
+    private readonly IRangeSource _source;
     private readonly DownloadItem _item;
     private readonly DownloadOptions _opt;
     private readonly SpeedLimiter[] _limiters;
@@ -46,10 +46,10 @@ public sealed class HttpDownloader
     /// Picks a free name for the item (given the wanted one), sets it on the item and returns it, in one step,
     /// so two downloads started together never pick the same name. The manager does this under its lock.
     /// </param>
-    public HttpDownloader(HttpClient client, DownloadItem item, DownloadOptions options,
+    public SegmentedDownloader(IRangeSource source, DownloadItem item, DownloadOptions options,
         IEnumerable<SpeedLimiter> limiters, Func<DownloadItem, string, string>? reserveName = null, TimeProvider? time = null)
     {
-        _client = client;
+        _source = source;
         _item = item;
         _opt = options;
         _limiters = limiters.ToArray();
@@ -60,8 +60,6 @@ public sealed class HttpDownloader
     /// <summary>Raised on the worker thread when the status changes (Connecting, Downloading, Verifying, Complete).</summary>
     public event Action<DownloadItem>? StatusChanged;
 
-    private RequestInfo Info => new(_item.Url, _item.Referrer, _item.Cookies, _item.UserAgent);
-
     public async Task RunAsync(CancellationToken ct)
     {
         var item = _item;
@@ -69,7 +67,7 @@ public sealed class HttpDownloader
         item.LastTryAt = _time.GetLocalNow();
         SetStatus(DownloadStatus.Connecting);
 
-        var probe = await Prober.ProbeAsync(_client, Info, ct).ConfigureAwait(false);
+        var probe = await _source.ProbeAsync(ct).ConfigureAwait(false);
         Prepare(probe);
         CheckDiskSpace();
 
@@ -96,7 +94,7 @@ public sealed class HttpDownloader
         SetStatus(DownloadStatus.Downloading);
         using (_linked = CancellationTokenSource.CreateLinkedTokenSource(ct))
         {
-            int workers = item.Resumable && item.TotalBytes > 0 ? Math.Max(1, _opt.Connections) : 1;
+            int workers = item.Resumable && item.TotalBytes > 0 ? Math.Clamp(_opt.Connections, 1, _source.MaxConnections) : 1;
             var token = _linked.Token;
             var tasks = new Task[workers];
             for (int i = 0; i < workers; i++) tasks[i] = Task.Run(() => WorkerAsync(token), CancellationToken.None);
@@ -175,7 +173,7 @@ public sealed class HttpDownloader
             if (total == 0) return;
             if (resumable)
             {
-                int n = (int)Math.Clamp(total / _opt.MinSegmentSize, 1, Math.Max(1, _opt.Connections));
+                int n = (int)Math.Clamp(total / _opt.MinSegmentSize, 1, Math.Clamp(_opt.Connections, 1, _source.MaxConnections));
                 long size = total / n;
                 for (int i = 0; i < n; i++)
                 {
@@ -374,23 +372,13 @@ public sealed class HttpDownloader
         if (restart) RandomAccess.SetLength(_file!, 0);
         if (end >= 0 && from > end) return;
 
-        using var req = Info.Create();
-        if (item.Resumable)
+        Stream body;
+        using (var openTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct))
         {
-            req.Headers.Range = new RangeHeaderValue(from, end >= 0 ? end : null);
-            // If-Range: when the file changed on the server, it answers 200 with the new file instead of a mixed-up part.
-            if (item.ETag is { } tag && !tag.StartsWith("W/", StringComparison.Ordinal)
-                && EntityTagHeaderValue.TryParse(tag, out var etag))
-                req.Headers.IfRange = new RangeConditionHeaderValue(etag);
-        }
-
-        HttpResponseMessage resp;
-        using (var headerTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct))
-        {
-            headerTimeout.CancelAfter(_opt.ReadTimeout);
+            openTimeout.CancelAfter(_opt.ReadTimeout);
             try
             {
-                resp = await _client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, headerTimeout.Token).ConfigureAwait(false);
+                body = await _source.OpenAsync(from, end >= 0 ? end : null, item.Resumable, openTimeout.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
@@ -398,29 +386,14 @@ public sealed class HttpDownloader
             }
         }
 
-        using (resp)
+        await using (body)
         {
-            if (item.Resumable)
-            {
-                if (resp.StatusCode == HttpStatusCode.OK)
-                    throw new DownloadException("The server sent the whole file instead of the requested part; the file may have changed. Use Redownload.", transient: false);
-                if (resp.StatusCode != HttpStatusCode.PartialContent)
-                    throw DownloadException.FromStatus(resp.StatusCode, resp.ReasonPhrase);
-                if (resp.Content.Headers.ContentRange?.From is { } got && got != from)
-                    throw new DownloadException("The server sent the wrong part of the file", transient: true);
-            }
-            else if (resp.StatusCode != HttpStatusCode.OK)
-            {
-                throw DownloadException.FromStatus(resp.StatusCode, resp.ReasonPhrase);
-            }
-
             lock (item.SyncRoot)
             {
                 seg.State = "Receiving data...";
                 item.ActiveConnections = item.Segments.Count(s => s.Claimed);
             }
 
-            await using var body = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
             var buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
             try
             {

@@ -114,7 +114,7 @@ public sealed class AddDownloadViewModel : ObservableObject
     public long TotalBytes => _total;
     public (string Glyph, string Color) Icon => Glyphs.ForCategory(Category);
 
-    public bool CanDownload => Uri.TryCreate(Url, UriKind.Absolute, out var u) && u.Scheme is "http" or "https"
+    public bool CanDownload => Uri.TryCreate(Url, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" or "ftp" or "ftps"
                                && FileNames.Sanitize(FileName, "") is { Length: > 0 } && Folder.Length > 0;
 
     /// <summary>Asks the server for the file's name and size. Failures only change the info line.</summary>

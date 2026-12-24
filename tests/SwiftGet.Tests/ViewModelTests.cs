@@ -26,6 +26,9 @@ public sealed class FakeDialogs : IDialogService
     public Task<string?> AskUrlAsync(string? suggested) { SuggestedUrl = suggested; return Task.FromResult(UrlAnswer); }
     public Task<AddMode?> ShowFileInfoAsync(AddDownloadViewModel vm) { LastFileInfo = vm; return FileInfo(vm); }
     public Task<bool?> ConfirmDeleteAsync(int count, bool anyFinished) => Task.FromResult(DeleteAnswer);
+    public Func<OpenDirectoryViewModel, Task<bool?>> OpenDirectory = _ => Task.FromResult<bool?>(null);
+    public OpenDirectoryViewModel? LastOpenDirectory;
+    public Task<bool?> ShowOpenDirectoryAsync(OpenDirectoryViewModel vm) { LastOpenDirectory = vm; return OpenDirectory(vm); }
     public Task ShowOptionsAsync(OptionsViewModel vm) => Task.CompletedTask;
     public Task ShowSchedulerAsync(SchedulerViewModel vm) => Task.CompletedTask;
     public void ShowProgress(DownloadRowViewModel row) => ProgressShown.Add(row.Id);

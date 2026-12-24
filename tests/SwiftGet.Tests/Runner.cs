@@ -8,6 +8,9 @@ public sealed class TestAttribute : Attribute;
 
 public sealed class AssertException(string message) : Exception(message);
 
+/// <summary>The test needs a tool this machine does not have (e.g. Python for the FTP server).</summary>
+public sealed class SkipException(string message) : Exception(message);
+
 public static class Assert
 {
     public static void True(bool cond, string what = "condition")
@@ -71,7 +74,7 @@ public static class Program
             .OrderBy(t => t.Name)
             .ToList();
 
-        int failed = 0;
+        int failed = 0, skipped = 0;
         var total = Stopwatch.StartNew();
         foreach (var (name, method) in tests)
         {
@@ -87,6 +90,11 @@ public static class Program
                 }
                 Console.WriteLine($"  ok    {name}  ({sw.ElapsedMilliseconds} ms)");
             }
+            catch (Exception e) when ((e is TargetInvocationException { InnerException: SkipException } ? e.InnerException : e) is SkipException skip)
+            {
+                skipped++;
+                Console.WriteLine($"  skip  {name}  ({skip.Message})");
+            }
             catch (Exception e)
             {
                 if (e is TargetInvocationException { InnerException: { } inner }) e = inner;
@@ -95,7 +103,7 @@ public static class Program
                 if (e is not AssertException) Console.WriteLine(e.StackTrace);
             }
         }
-        Console.WriteLine($"\n{tests.Count - failed} passed, {failed} failed, {tests.Count} total in {total.Elapsed.TotalSeconds:0.0} s");
+        Console.WriteLine($"\n{tests.Count - failed - skipped} passed, {failed} failed, {skipped} skipped, {tests.Count} total in {total.Elapsed.TotalSeconds:0.0} s");
         return failed == 0 ? 0 : 1;
     }
 }

@@ -25,8 +25,8 @@ public sealed class IntegrationHandler(MainViewModel main, DownloadManager mgr, 
             case "download":
             {
                 var url = AppPipe.Str(msg, "url")?.Trim();
-                if (url is null || !Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https"))
-                    return AppPipe.Error("SwiftGet 3 downloads http and https links (FTP comes in a later step)");
+                if (url is null || !Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https" or "ftp" or "ftps"))
+                    return AppPipe.Error("SwiftGet downloads http, https, ftp and ftps links");
                 var referrer = AppPipe.Str(msg, "referrer") ?? AppPipe.Str(msg, "pageUrl");
                 var cookies = AppPipe.Str(msg, "cookies");
                 var name = AppPipe.Str(msg, "filename");

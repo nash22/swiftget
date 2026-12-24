@@ -109,6 +109,9 @@ public sealed class TestServer : IAsyncDisposable
                 await ServeFile(ctx, size, ranges: true, etag: "\"f1\"");
                 return;
             }
+            case "listing":
+                await ServeListing(ctx, parts.Length > 1 ? parts[1] : "apache", path);
+                return;
             case "status":
                 ctx.Response.StatusCode = int.Parse(parts[1]);
                 return;
@@ -123,6 +126,54 @@ public sealed class TestServer : IAsyncDisposable
                 ctx.Response.StatusCode = 404;
                 return;
         }
+    }
+
+    /// <summary>The virtual tree behind /listing/apache/ and /listing/nginx/.</summary>
+    public static readonly IReadOnlyDictionary<string, long> ListingFiles = new Dictionary<string, long>
+    {
+        ["setup.exe"] = 120_000,
+        ["Big Movie.mkv"] = 50_000,
+        ["docs/report.pdf"] = 30_000,
+        ["docs/readme.txt"] = 1_000,
+        ["docs/deep/x.zip"] = 20_000,
+    };
+
+    private async Task ServeListing(HttpContext ctx, string style, string path)
+    {
+        var prefix = $"/listing/{style}/";
+        var rel = Uri.UnescapeDataString(path.Length >= prefix.Length ? path[prefix.Length..] : "");
+        if (!path.EndsWith('/'))
+        {
+            if (!ListingFiles.TryGetValue(rel, out var size)) { ctx.Response.StatusCode = 404; return; }
+            await ServeFile(ctx, size, ranges: true, etag: "\"l\"");
+            return;
+        }
+        var folders = ListingFiles.Keys.Where(k => k.StartsWith(rel) && k.Length > rel.Length && k[rel.Length..].Contains('/'))
+            .Select(k => k[rel.Length..].Split('/')[0] + "/").Distinct().ToList();
+        var files = ListingFiles.Where(kv => kv.Key.StartsWith(rel) && !kv.Key[rel.Length..].Contains('/'))
+            .Select(kv => (Name: kv.Key[rel.Length..], kv.Value)).ToList();
+        if (folders.Count == 0 && files.Count == 0) { ctx.Response.StatusCode = 404; return; }
+        var sb = new System.Text.StringBuilder();
+        string Esc(string n) => Uri.EscapeDataString(n.TrimEnd('/')) + (n.EndsWith('/') ? "/" : "");
+        if (style == "apache")
+        {
+            sb.Append($"<html><head><title>Index of {path}</title></head><body><h1>Index of {path}</h1><table>");
+            sb.Append("<tr><th><a href=\"?C=N;O=D\">Name</a></th><th><a href=\"?C=M;O=A\">Last modified</a></th><th><a href=\"?C=S;O=A\">Size</a></th></tr>");
+            sb.Append("<tr><td><a href=\"/listing/\">Parent Directory</a></td><td>&nbsp;</td><td align=\"right\">  - </td></tr>");
+            foreach (var f in folders) sb.Append($"<tr><td><a href=\"{Esc(f)}\">{f}</a></td><td align=\"right\">2026-12-24 10:00  </td><td align=\"right\">  - </td></tr>");
+            foreach (var (n, size) in files)
+                sb.Append($"<tr><td><a href=\"{Esc(n)}\">{n}</a></td><td align=\"right\">2026-12-24 10:00  </td><td align=\"right\">{(size >= 1024 ? (size / 1024) + "K" : size.ToString())}</td></tr>");
+            sb.Append("</table><address>Apache Server</address><a href=\"https://other.example/mirror.zip\">mirror</a> <a href=\"/\">home</a></body></html>");
+        }
+        else
+        {
+            sb.Append($"<html><head><title>Index of {path}</title></head><body><h1>Index of {path}</h1><hr><pre><a href=\"../\">../</a>\n");
+            foreach (var f in folders) sb.Append($"<a href=\"{Esc(f)}\">{f}</a>{new string(' ', 40)}24-Dec-2026 10:00                   -\n");
+            foreach (var (n, size) in files) sb.Append($"<a href=\"{Esc(n)}\">{n}</a>{new string(' ', 30)}24-Dec-2026 10:00   {size,12}\n");
+            sb.Append("</pre><hr></body></html>");
+        }
+        ctx.Response.ContentType = "text/html; charset=utf-8";
+        await ctx.Response.WriteAsync(sb.ToString());
     }
 
     private static (long, long)? ParseRange(string header, long size)
