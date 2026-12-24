@@ -58,7 +58,8 @@ public sealed record LaunchCommand
             // Windows adds these when it starts SwiftGet for a click on one of its notifications.
             if (a.StartsWith("----", StringComparison.Ordinal) || a.Equals("-Embedding", StringComparison.OrdinalIgnoreCase)
                 || a.Equals("/Embedding", StringComparison.OrdinalIgnoreCase)) continue;
-            var sw = a.Length >= 2 && (a[0] == '/' || a[0] == '-') && !a.StartsWith("//", StringComparison.Ordinal)
+            bool isLink = IsUrl(a);
+            var sw = !isLink && a.Length >= 2 && (a[0] == '/' || a[0] == '-') && !a.StartsWith("//", StringComparison.Ordinal)
                 ? a.TrimStart('/', '-').ToLowerInvariant() : null;
             string? Next() => i + 1 < args.Count ? args[++i] : null;
 
@@ -85,7 +86,7 @@ public sealed record LaunchCommand
                 case "s": startQueue = true; break;
                 case "q": case "h": break; // IDM's quit / hang-up after download: not supported, ignored
                 case "minimized": case "tray": minimized = true; break;
-                case null when IsUrl(a):
+                case null when isLink:
                     Flush();
                     adds.Add(new AddSpec(a));
                     break;
@@ -101,8 +102,15 @@ public sealed record LaunchCommand
         };
     }
 
+    /// <summary>A link SwiftGet takes: http(s), ftp(s), a magnet link, or a .torrent file (opened from Explorer).</summary>
     private static bool IsUrl(string? s)
-        => s is not null && Uri.TryCreate(s.Trim(), UriKind.Absolute, out var u) && u.Scheme is "http" or "https" or "ftp" or "ftps";
+    {
+        if (s is null) return false;
+        var t = s.Trim();
+        if (t.StartsWith("magnet:?", StringComparison.OrdinalIgnoreCase)) return true;
+        if (t.EndsWith(".torrent", StringComparison.OrdinalIgnoreCase) && Path.IsPathFullyQualified(t)) return true;
+        return Uri.TryCreate(t, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" or "ftp" or "ftps";
+    }
 
     public JsonObject ToMessage() => new()
     {

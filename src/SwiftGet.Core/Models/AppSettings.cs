@@ -37,6 +37,11 @@ public sealed class AppSettings
     public int CaptureMinKB { get; set; }
     /// <summary>Sites whose downloads stay in the browser, separated by spaces or commas.</summary>
     public string CaptureExcludeSites { get; set; } = "";
+    /// <summary>Torrents seed until they have uploaded this many times their size (0 = no seeding).</summary>
+    public double TorrentSeedRatio { get; set; } = 1.0;
+    /// <summary>KB/s for all torrent uploads together; 0 = no limit.</summary>
+    public long TorrentUploadLimitKBps { get; set; }
+
     /// <summary>The "Download video" button the extension adds to video pages.</summary>
     public bool CaptureVideoButton { get; set; } = true;
 

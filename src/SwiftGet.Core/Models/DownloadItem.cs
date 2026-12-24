@@ -68,6 +68,10 @@ public sealed class DownloadItem
     public DownloadKind Kind { get; set; } = DownloadKind.File;
     /// <summary>yt-dlp format selector of a video ("bv*[height&lt;=1080]+ba/b").</summary>
     public string? VideoFormat { get; set; }
+    /// <summary>Indexes of the torrent files to download; null = all.</summary>
+    public List<int>? TorrentFiles { get; set; }
+    /// <summary>Keep seeding until uploaded = ratio × size (0 = stop when done).</summary>
+    public double SeedRatio { get; set; }
 
     public DownloadStatus Status { get; set; } = DownloadStatus.Stopped;
     public long TotalBytes { get; set; } = -1;
@@ -101,6 +105,9 @@ public sealed class DownloadItem
     /// <summary>Smoothed bytes per second.</summary>
     [JsonIgnore] public double Speed { get; set; }
     [JsonIgnore] public int ActiveConnections { get; set; }
+    /// <summary>A finished torrent still uploading to others.</summary>
+    [JsonIgnore] public bool Seeding { get; set; }
+    [JsonIgnore] public double UploadSpeed { get; set; }
 
     [JsonIgnore] public string FullPath => Path.Combine(Directory, FileName);
     [JsonIgnore] public string PartPath => FullPath + ".sgpart";

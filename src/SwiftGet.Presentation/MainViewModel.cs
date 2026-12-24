@@ -70,7 +70,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             () => _selection.Count == 1);
         ToggleCategoriesCommand = new RelayCommand(() => ShowCategories = !ShowCategories);
         ToggleLimiterCommand = new RelayCommand(ToggleLimiter);
-        TorrentCommand = new RelayCommand(() => { }, () => false);
+        TorrentCommand = new AsyncCommand(() => AddTorrentAsync(null), () => _mgr.TorrentEngine is not null, Err);
         VideoCommand = new AsyncCommand(() => AddVideoAsync(null), null, Err);
 
         _mgr.ItemAdded += OnItemAdded;
@@ -227,7 +227,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public RelayCommand ShowProgressCommand { get; }
     public RelayCommand ToggleCategoriesCommand { get; }
     public RelayCommand ToggleLimiterCommand { get; }
-    public RelayCommand TorrentCommand { get; }
+    public AsyncCommand TorrentCommand { get; }
     public AsyncCommand VideoCommand { get; }
 
     public string StatusText { get => _statusText; private set => Set(ref _statusText, value); }
@@ -494,7 +494,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         string? clip = null;
         try { clip = await _shell.GetClipboardTextAsync(); } catch (Exception e) when (e is not OutOfMemoryException) { }
-        var url = await _dialogs.AskUrlAsync(LooksLikeUrl(clip) ? clip!.Trim() : null);
+        var suggest = LooksLikeUrl(clip) || (clip is not null && clip.Trim().StartsWith("magnet:?", StringComparison.OrdinalIgnoreCase))
+            ? clip!.Trim() : null;
+        var url = await _dialogs.AskUrlAsync(suggest);
         if (url is null) return;
         await AddAsync(url.Trim(), null);
     }
@@ -503,9 +505,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public async Task AddAsync(string url, string? referrer, string? cookies = null, string? fileName = null,
         string? directory = null, long fileSize = -1)
     {
+        // Magnet links, .torrent files and .torrent addresses open "Add torrent".
+        if (_mgr.TorrentEngine is not null && AddTorrentViewModel.IsTorrentSource(url) && fileName is null)
+        {
+            await AddTorrentAsync(url);
+            return;
+        }
         if (!LooksLikeUrl(url))
         {
-            await _dialogs.ShowMessageAsync("Add URL", "That is not a valid http or https address.");
+            await _dialogs.ShowMessageAsync("Add URL", "That is not a valid http, https, ftp or ftps address"
+                + (_mgr.TorrentEngine is not null ? ", magnet link or .torrent file." : "."));
             return;
         }
         // A folder address ("…/pub/" or an FTP folder) opens "Download a folder" instead.
@@ -549,6 +558,39 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             if (mode == AddMode.StartNow && _mgr.Settings.ShowProgressWindow) _dialogs.ShowProgress(row);
         }
         try { await load; } catch (OperationCanceledException) { }
+    }
+
+    /// <summary>
+    /// "Add torrent": from a magnet link or .torrent (given, in the clipboard, or picked in a file dialog), shows the
+    /// files to choose and adds the torrent.
+    /// </summary>
+    public async Task AddTorrentAsync(string? source)
+    {
+        if (source is null)
+        {
+            string? clip = null;
+            try { clip = await _shell.GetClipboardTextAsync(); } catch (Exception e) when (e is not OutOfMemoryException) { }
+            source = clip is not null && AddTorrentViewModel.IsTorrentSource(clip) ? clip.Trim() : "";
+        }
+        var vm = new AddTorrentViewModel(_mgr, source);
+        var load = source.Length > 0 ? vm.LoadAsync() : Task.CompletedTask;
+        var mode = await _dialogs.ShowTorrentAsync(vm);
+        vm.Cancel();
+        if (mode is not null && vm.CanDownload)
+        {
+            var item = vm.Commit(mode.Value);
+            EnsureRow(item);
+        }
+        try { await load; } catch (OperationCanceledException) { }
+    }
+
+    /// <summary>The Browse button of "Add torrent".</summary>
+    public async Task BrowseTorrentAsync(AddTorrentViewModel vm)
+    {
+        var path = await _dialogs.PickTorrentFileAsync();
+        if (path is null) return;
+        vm.Source = path;
+        await vm.LoadAsync();
     }
 
     /// <summary>"Download a folder": scans an open directory and adds the ticked files to a queue.</summary>

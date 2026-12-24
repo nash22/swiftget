@@ -29,6 +29,11 @@ public sealed class FakeDialogs : IDialogService
     public Func<OpenDirectoryViewModel, Task<bool?>> OpenDirectory = _ => Task.FromResult<bool?>(null);
     public OpenDirectoryViewModel? LastOpenDirectory;
     public Task<bool?> ShowOpenDirectoryAsync(OpenDirectoryViewModel vm) { LastOpenDirectory = vm; return OpenDirectory(vm); }
+    public Func<AddTorrentViewModel, Task<AddMode?>> Torrent = _ => Task.FromResult<AddMode?>(null);
+    public AddTorrentViewModel? LastTorrent;
+    public string? TorrentFileAnswer;
+    public Task<AddMode?> ShowTorrentAsync(AddTorrentViewModel vm) { LastTorrent = vm; return Torrent(vm); }
+    public Task<string?> PickTorrentFileAsync() => Task.FromResult(TorrentFileAnswer);
     public Func<AddVideoViewModel, Task<AddMode?>> Video = _ => Task.FromResult<AddMode?>(null);
     public AddVideoViewModel? LastVideo;
     public Task<AddMode?> ShowVideoAsync(AddVideoViewModel vm) { LastVideo = vm; return Video(vm); }

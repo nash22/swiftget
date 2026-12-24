@@ -21,6 +21,12 @@ public interface IDialogService
     /// <summary>"Download a folder". True = Download now, false = Add to queue, null = cancelled.</summary>
     Task<bool?> ShowOpenDirectoryAsync(OpenDirectoryViewModel vm);
 
+    /// <summary>"Add torrent". Returns the button pressed, or null when cancelled.</summary>
+    Task<Core.AddMode?> ShowTorrentAsync(AddTorrentViewModel vm);
+
+    /// <summary>Open-file picker for .torrent files; null when cancelled.</summary>
+    Task<string?> PickTorrentFileAsync();
+
     /// <summary>"Download video". Returns the button pressed, or null when cancelled.</summary>
     Task<Core.AddMode?> ShowVideoAsync(AddVideoViewModel vm);
 

@@ -67,7 +67,7 @@ public sealed class DownloadRowViewModel : ObservableObject
     public bool IsFinished { get => _isFinished; private set => Set(ref _isFinished, value); }
 
     public bool CanResume => !Item.IsFinished && !Item.IsActive && Item.Status != DownloadStatus.Queued;
-    public bool CanStop => Item.IsActive || Item.Status is DownloadStatus.Queued or DownloadStatus.Retrying;
+    public bool CanStop => Item.IsActive || Item.Seeding || Item.Status is DownloadStatus.Queued or DownloadStatus.Retrying;
 
     /// <summary>Re-reads the download; only changed values notify the list.</summary>
     public void Refresh()
@@ -100,8 +100,15 @@ public sealed class DownloadRowViewModel : ObservableObject
         ShowProgress = status is DownloadStatus.Downloading or DownloadStatus.Connecting && total > 0
                        || status == DownloadStatus.Stopped && partial.Length > 0;
 
+        if (status == DownloadStatus.Complete && it.Seeding)
+        {
+            // A finished torrent that still uploads to others.
+            StatusText = "Seeding";
+            Tone = StatusTone.Active;
+        }
         TimeLeftText = status == DownloadStatus.Downloading ? Format.TimeLeft(it.SecondsLeft) : "";
-        RateText = it.IsActive ? Format.Rate(it.Speed) : "";
+        RateText = it.IsActive ? Format.Rate(it.Speed)
+                 : it.Seeding && it.UploadSpeed > 0 ? "\u2191 " + Format.Rate(it.UploadSpeed) : "";
         LastTryText = Format.ShortDate(it.LastTryAt ?? it.AddedAt);
         DescriptionText = !string.IsNullOrWhiteSpace(it.Description) ? it.Description
                         : status is DownloadStatus.Error or DownloadStatus.Retrying ? it.Error ?? "" : "";
@@ -112,6 +119,7 @@ public sealed class DownloadRowViewModel : ObservableObject
             DownloadStatus.Retrying => (Glyphs.Warning, "#C27C00"),
             DownloadStatus.Error => (Glyphs.Error, "#C42B1C"),
             DownloadStatus.Queued => (Glyphs.Clock, "#0067C0"),
+            DownloadStatus.Complete when it.Seeding => (Glyphs.Upload, "#7B4FC9"),
             _ => ("", "#000000"),
         };
         (IconGlyph, IconColor) = Glyphs.ForCategory(it.Category);

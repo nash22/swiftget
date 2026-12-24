@@ -31,6 +31,10 @@ public sealed record AddRequest
     public AddMode Mode { get; init; } = AddMode.StartNow;
     public DownloadKind Kind { get; init; } = DownloadKind.File;
     public string? VideoFormat { get; init; }
+    /// <summary>Torrent files to download; null = all.</summary>
+    public List<int>? TorrentFiles { get; init; }
+    /// <summary>-1 = the Options setting.</summary>
+    public double SeedRatio { get; init; } = -1;
 }
 
 /// <summary>
@@ -204,6 +208,12 @@ public sealed class DownloadManager : IAsyncDisposable
             tasks = _running.Values.Select(r => r.Task).ToArray();
         }
         await Task.WhenAny(Task.WhenAll(tasks), Task.Delay(TimeSpan.FromSeconds(5))).ConfigureAwait(false);
+        if (TorrentEngine is { } torrents)
+        {
+            // Saves the torrents' resume data; seeding stops until next time.
+            try { await torrents.DisposeAsync().ConfigureAwait(false); }
+            catch (Exception e) when (e is not OutOfMemoryException) { }
+        }
         Save();
         _http.Dispose();
     }
@@ -212,6 +222,8 @@ public sealed class DownloadManager : IAsyncDisposable
     public void ApplySettings()
     {
         _global.Rate = Settings.GlobalLimitBytes;
+        if (TorrentEngine is { } t)
+            _ = t.ApplyLimitsAsync(Settings.GlobalLimitBytes, Math.Max(0, Settings.TorrentUploadLimitKBps) * 1024);
         Pump();
     }
 
@@ -225,7 +237,8 @@ public sealed class DownloadManager : IAsyncDisposable
 
     public DownloadItem Add(AddRequest r)
     {
-        if (!Uri.TryCreate(r.Url.Trim(), UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https" or "ftp" or "ftps"))
+        if (!Uri.TryCreate(r.Url.Trim(), UriKind.Absolute, out var uri)
+            || !(uri.Scheme is "http" or "https" or "ftp" or "ftps" || (r.Kind == DownloadKind.Torrent && uri.Scheme is "magnet" or "file")))
             throw new ArgumentException("Not a valid http, https, ftp or ftps address", nameof(r));
 
         var guessName = string.IsNullOrWhiteSpace(r.FileName) ? FileNames.FromUrl(uri) : FileNames.Sanitize(r.FileName);
@@ -244,6 +257,8 @@ public sealed class DownloadManager : IAsyncDisposable
             AddedAt = _time.GetLocalNow(),
             Kind = r.Kind,
             VideoFormat = NullIfEmpty(r.VideoFormat),
+            TorrentFiles = r.TorrentFiles,
+            SeedRatio = r.Kind == DownloadKind.Torrent ? (r.SeedRatio >= 0 ? r.SeedRatio : Settings.TorrentSeedRatio) : 0,
         };
 
         lock (_gate)
@@ -334,6 +349,11 @@ public sealed class DownloadManager : IAsyncDisposable
             if (item is null) return;
             item.StartRequested = false;
             item.NextRetryAt = null;
+            if (item.Seeding && TorrentEngine is { } te)
+            {
+                _ = te.StopSeedingAsync(item);
+                return;
+            }
             if (_running.TryGetValue(id, out var r))
             {
                 r.StatusAfterCancel = DownloadStatus.Stopped;
@@ -372,7 +392,12 @@ public sealed class DownloadManager : IAsyncDisposable
                 _items.Remove(item);
                 _dirty = true;
             }
-            if (!string.IsNullOrEmpty(item.FileName))
+            if (item.Kind == DownloadKind.Torrent && TorrentEngine is { } te)
+            {
+                try { await te.RemoveAsync(item, deleteFiles).ConfigureAwait(false); }
+                catch (Exception e) when (e is not OutOfMemoryException) { }
+            }
+            else if (!string.IsNullOrEmpty(item.FileName))
             {
                 TryDelete(item.PartPath);
                 if (deleteFiles) TryDelete(item.FullPath);
@@ -620,6 +645,9 @@ public sealed class DownloadManager : IAsyncDisposable
     /// <summary>The engine for an item, by the kind of its address.</summary>
     private IDownloader CreateDownloader(DownloadItem item, DownloadOptions options, SpeedLimiter limiter)
     {
+        if (item.Kind == DownloadKind.Torrent)
+            return TorrentEngine?.CreateDownloader(item, i => ItemChanged?.Invoke(i))
+                   ?? throw new DownloadException("Torrent support is not available in this build", false);
         if (item.Kind == DownloadKind.Video)
             return new VideoDownloader(item, VideoTools, () => MinPositive(item.SpeedLimit, Settings.GlobalLimitBytes), _time);
         IRangeSource source = Uri.TryCreate(item.Url, UriKind.Absolute, out var u) && u.Scheme is "ftp" or "ftps"
@@ -631,6 +659,9 @@ public sealed class DownloadManager : IAsyncDisposable
     /// <summary>Lists the files of an open directory (web folder listing or FTP folder).</summary>
     public Task<ScanResult> ScanFolderAsync(Uri folder, ScanOptions options, IProgress<ScanProgress>? progress, CancellationToken ct)
         => new DirectoryScanner(_http, FtpOptions).ScanAsync(folder, options, progress, ct);
+
+    /// <summary>Torrent support, plugged in by the app (null = no torrents).</summary>
+    public ITorrentEngine? TorrentEngine { get; set; }
 
     /// <summary>yt-dlp and ffmpeg (found next to SwiftGet.exe or on PATH).</summary>
     public VideoTools VideoTools { get; set; } = VideoTools.Find();
