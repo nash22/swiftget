@@ -67,6 +67,19 @@ public partial class App : Application
         {
             Launch();
         }
+        catch (Microsoft.UI.Xaml.Markup.XamlParseException e)
+        {
+            // Find out which part of the window does not load, and put that in the log and the message.
+            var report = new System.Text.StringBuilder("XAML check after the main window failed to load:\n");
+            List<string> failed;
+            try { failed = XamlDiagnostics.Run(report); }
+            catch (Exception d) { failed = ["the check itself failed: " + d.Message]; report.AppendLine(d.ToString()); }
+            CrashLog.WriteText(report.ToString());
+            var summary = failed.Count == 0
+                ? "Every part checked loads on its own."
+                : "These parts fail:\n- " + string.Join("\n- ", failed.Take(6));
+            CrashLog.Fatal(e, "opening the main window", summary);
+        }
         catch (Exception e)
         {
             CrashLog.Fatal(e, "opening the main window");
@@ -112,7 +125,7 @@ internal static partial class CrashLog
     /// SwiftGet cannot start: writes errors.log, tells the user why in a message box, and ends the process, so no
     /// invisible SwiftGet stays behind to swallow the next launches.
     /// </summary>
-    public static void Fatal(Exception e, string stage)
+    public static void Fatal(Exception e, string stage, string? extra = null)
     {
         Write(e);
         var log = Path.Combine(Folder ?? AppContext.BaseDirectory, "errors.log");
@@ -122,7 +135,8 @@ internal static partial class CrashLog
         try
         {
             _ = MessageBoxW(IntPtr.Zero,
-                $"SwiftGet could not start (while {stage}).\n\n{inner.GetType().Name}: {inner.Message}\n\nDetails are in:\n{log}",
+                $"SwiftGet could not start (while {stage}).\n\n{inner.GetType().Name}: {inner.Message}\n\n"
+                + (extra is null ? "" : extra + "\n\n") + $"Details are in:\n{log}",
                 "SwiftGet", 0x10 /* MB_ICONERROR */);
         }
         catch (Exception) { }
@@ -131,6 +145,16 @@ internal static partial class CrashLog
 
     [System.Runtime.InteropServices.LibraryImport("user32.dll", StringMarshalling = System.Runtime.InteropServices.StringMarshalling.Utf16)]
     private static partial int MessageBoxW(IntPtr hWnd, string text, string caption, uint type);
+
+    public static void WriteText(string text)
+    {
+        try
+        {
+            File.AppendAllText(Path.Combine(Folder ?? AppContext.BaseDirectory, "errors.log"), $"[{DateTimeOffset.Now:u}] {text}\n");
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
 
     public static void Write(Exception e)
     {
