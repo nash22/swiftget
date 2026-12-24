@@ -165,6 +165,12 @@ NSIS with winget if they are missing (it asks first), downloads yt-dlp and ffmpe
 swiftget-cli.exe, and writes `dist\SwiftGet-3.0.0-x64-setup.exe` and `dist\SwiftGet-3.0.0-x64-portable.zip`.
 Visual Studio is not needed. Options: `-Arch arm64`, `-Test` (run the tests first), `-NoVideoTools`.
 
+## If SwiftGet does not start
+
+Double-click **`Troubleshoot.cmd`**. It closes any SwiftGet left running (also invisible ones), starts the one in
+`out\`, waits 20 seconds and writes `troubleshoot-report.txt` with the exit code, the new lines of `errors.log`
+(including a check of each part of the main window when its XAML fails to load) and any crash Windows recorded.
+
 ## Build
 
 Requirements: Windows 10 1809 or later, the [.NET 10 SDK](https://dotnet.microsoft.com/download), and Visual Studio 2022/2026 with
