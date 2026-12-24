@@ -69,6 +69,44 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
+            <TextBlock Text="Browser integration" Style="{StaticResource SectionStyle}" />
+            <CheckBox Content="Take over downloads of these file types from the browser" IsChecked="{x:Bind Vm.CaptureEnabled, Mode=TwoWay}" />
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox Header="File types (also used for links copied to the clipboard)" AcceptsReturn="False" TextWrapping="Wrap"
+                         Height="84" IsSpellCheckEnabled="False" FontSize="12.5"
+                         Text="{x:Bind Vm.CaptureTypes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                <Button Grid.Column="1" Content="Default" VerticalAlignment="Bottom" Click="ResetTypes_Click" />
+            </Grid>
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="180" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <NumberBox Header="Smaller than (KB) stays in the browser" Minimum="0" SpinButtonPlacementMode="Compact"
+                           Value="{x:Bind Vm.CaptureMinKB, Mode=TwoWay}" />
+                <TextBox Grid.Column="1" Header="Sites whose downloads stay in the browser" PlaceholderText="example.com, intranet.local"
+                         IsSpellCheckEnabled="False" Text="{x:Bind Vm.CaptureExcludeSites, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            </Grid>
+            <Border Background="#F5F5F5" BorderBrush="#E3E3E3" BorderThickness="1" CornerRadius="4" Padding="10,8">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="{x:Bind Vm.BrowserStatus}" TextWrapping="Wrap" FontSize="12.5" />
+                    <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{StaticResource ClassicSubTextBrush}"
+                               Text="Add the SwiftGet extension once. Chrome, Edge, Brave, Vivaldi, Opera: open the browser's Extensions page, turn on Developer mode, choose Load unpacked and pick the Chromium folder. Firefox: open about:debugging, This Firefox, Load Temporary Add-on, and pick manifest.json in the Firefox folder." />
+                    <Button Content="Show the extension folder" Click="ShowExtension_Click" />
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="General" Style="{StaticResource SectionStyle}" />
+            <CheckBox Content="Keep running in the notification area when the window is closed" IsChecked="{x:Bind Vm.CloseToTray, Mode=TwoWay}" />
+            <CheckBox Content="Watch the clipboard: a copied link to a file of the types above opens the Add dialog"
+                      IsChecked="{x:Bind Vm.MonitorClipboard, Mode=TwoWay}" />
+            <CheckBox Content="Show Windows notifications (finished and failed downloads, finished queues)"
+                      IsChecked="{x:Bind Vm.ShowNotifications, Mode=TwoWay}" />
+
             <TextBlock Text="Windows" Style="{StaticResource SectionStyle}" />
             <CheckBox Content="Show the progress window when a download starts" IsChecked="{x:Bind Vm.ShowProgressWindow, Mode=TwoWay}" />
             <CheckBox Content="Show the 'Download complete' window" IsChecked="{x:Bind Vm.ShowCompleteDialog, Mode=TwoWay}" />

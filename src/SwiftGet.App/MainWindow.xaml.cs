@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml.Media;
 using SwiftGet.App.Controls;
 using SwiftGet.App.Services;
 using SwiftGet.Core;
+using SwiftGet.Core.Integration;
 using SwiftGet.Presentation;
 using Windows.Graphics;
 
@@ -20,8 +21,11 @@ public sealed partial class MainWindow : Window
     private readonly ShellService _shell = new();
     private double _paneWidth = 236;
     private bool _closing, _readyToExit;
+    private TrayIcon? _tray;
+    private ToastNotifier? _toasts;
+    private AppPipeServer? _pipe;
 
-    public MainWindow(DownloadManager mgr)
+    public MainWindow(DownloadManager mgr, LaunchCommand startup)
     {
         _mgr = mgr;
         _dialogs = new DialogService(this, mgr, _shell);
@@ -54,6 +58,81 @@ public sealed partial class MainWindow : Window
         ListScroller.SizeChanged += (_, _) => UpdateListWidth();
         Vm.Columns.WidthsChanged += UpdateListWidth;
         AppWindow.Closing += OnClosing;
+
+        StartIntegration();
+        if (startup.HasWork || startup.Problems.Count > 0)
+            DispatcherQueue.TryEnqueue(() => _ = Vm.RunCommandAsync(startup));
+    }
+
+    // ------------------------------------------------------------------ tray, clipboard, browsers, notifications
+
+    private void StartIntegration()
+    {
+        var icon = System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "SwiftGet.ico");
+        try
+        {
+            _tray = new TrayIcon(icon, Vm.TrayText);
+            _tray.Clicked += ShowAndActivate;
+            _tray.Menu = BuildTrayMenu;
+            _tray.ClipboardChanged += () => Vm.OnClipboardText(_tray!.ReadClipboardText());
+            Vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.TrayText)) _tray?.SetTip(Vm.TrayText); };
+        }
+        catch (Exception e)
+        {
+            CrashLog.Write(e);
+        }
+
+        _toasts = new ToastNotifier(_shell, DispatcherQueue, ShowAndActivate, (title, text) => _tray?.ShowBalloon(title, text));
+        Vm.Notifications = _toasts;
+        Vm.ShowRequested += ShowAndActivate;
+        Vm.ExitRequested += () => _ = ShutdownAsync();
+
+        // The browser extension and second launches reach this SwiftGet through its pipe.
+        _pipe = new AppPipeServer(new IntegrationHandler(Vm, _mgr, new WinUiDispatcher(DispatcherQueue)).HandleAsync);
+        _pipe.Start();
+
+        RegisterBrowsers();
+    }
+
+    /// <summary>
+    /// Tells Chrome, Edge, Brave, Vivaldi, Opera and Firefox where SwiftGet's native host is (this SwiftGet.exe),
+    /// every start, so moving or updating SwiftGet keeps the extension working. Per user; no administrator rights.
+    /// </summary>
+    private void RegisterBrowsers()
+    {
+        Vm.ExtensionFolder = System.IO.Path.Combine(AppContext.BaseDirectory, "Extension");
+        try
+        {
+            var exe = Environment.ProcessPath ?? System.IO.Path.Combine(AppContext.BaseDirectory, "SwiftGet.exe");
+            var manifests = HostRegistration.WriteManifests(System.IO.Path.Combine(_mgr.Store.DataDir, "nmhost"), exe);
+            var browsers = HostRegistration.RegisterWindows(manifests);
+            Vm.BrowserStatus = $"SwiftGet is registered with {string.Join(", ", browsers)} (Brave, Vivaldi and Opera use Chrome's entry).";
+        }
+        catch (Exception e)
+        {
+            CrashLog.Write(e);
+            Vm.BrowserStatus = "SwiftGet could not register with the browsers: " + e.Message;
+        }
+    }
+
+    private IReadOnlyList<TrayMenuItem> BuildTrayMenu() =>
+    [
+        new("Open SwiftGet", ShowAndActivate, IsDefault: true),
+        new("Add URL...", () => { ShowAndActivate(); Vm.AddUrlCommand.Execute(null); }),
+        TrayMenuItem.Separator,
+        new($"Start queue ({Vm.TargetQueueName})", () => Vm.StartQueueCommand.Execute(null), Enabled: Vm.StartQueueCommand.CanExecute(null)),
+        new("Stop all downloads", () => Vm.StopAllCommand.Execute(null), Enabled: Vm.StopAllCommand.CanExecute(null)),
+        TrayMenuItem.Separator,
+        new("Speed limiter", () => Vm.ToggleLimiterCommand.Execute(null), Checked: _mgr.Settings.SpeedLimiterEnabled),
+        new("Watch the clipboard for links", ToggleClipboard, Checked: _mgr.Settings.MonitorClipboard),
+        TrayMenuItem.Separator,
+        new("Exit", () => _ = ShutdownAsync()),
+    ];
+
+    private void ToggleClipboard()
+    {
+        _mgr.Settings.MonitorClipboard = !_mgr.Settings.MonitorClipboard;
+        try { _mgr.SaveSettings(); } catch (IOException) { }
     }
 
     public MainViewModel Vm { get; }
@@ -73,16 +152,34 @@ public sealed partial class MainWindow : Window
         AppWindow.MoveAndResize(new RectInt32(area.X + (area.Width - w) / 2, area.Y + (area.Height - h) / 2, w, h));
     }
 
+    /// <summary>Shows the window (also when it is hidden in the tray) and brings it to the front.</summary>
     public void ShowAndActivate()
     {
+        if (_closing) return;
+        AppWindow.Show();
         if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } p) p.Restore();
         Activate();
+        SetForegroundWindow(Win32Interop.GetWindowFromWindowId(AppWindow.Id));
     }
 
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetForegroundWindow(IntPtr hwnd);
+
+    /// <summary>The window's X: hide in the tray (downloads go on), or quit when that option is off.</summary>
     private void OnClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
         if (_readyToExit) return;
         args.Cancel = true;
+        if (Vm.CloseToTray && _tray is not null && !_closing)
+        {
+            Vm.SaveLayout();
+            AppWindow.Hide();
+            if (Vm.TakeTrayHint())
+                _toasts?.Show("SwiftGet is still running",
+                    "Downloads continue in the background. Click the SwiftGet icon in the notification area to open it, or right-click it to exit.");
+            return;
+        }
         _ = ShutdownAsync();
     }
 
@@ -95,6 +192,10 @@ public sealed partial class MainWindow : Window
         {
             Vm.SaveLayout();
             _dialogs.CloseAllProgressWindows();
+            AppWindow.Hide();
+            if (_pipe is not null) await _pipe.DisposeAsync();
+            _tray?.Dispose();
+            _toasts?.Dispose();
             Vm.Dispose();
             await _mgr.DisposeAsync();
         }

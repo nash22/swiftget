@@ -32,9 +32,26 @@ public static class AppPipe
         }
     }
 
+    /// <summary>
+    /// Whether the app's pipe exists right now. Checked before connecting, because connecting to a pipe that does
+    /// not exist waits for the whole timeout, which would slow down every start of SwiftGet.
+    /// </summary>
+    public static bool Exists(string? pipeName = null)
+    {
+        var name = pipeName ?? DefaultName;
+        try
+        {
+            return OperatingSystem.IsWindows()
+                ? File.Exists(@"\\.\pipe\" + name)
+                : File.Exists(Path.Combine(Path.GetTempPath(), "CoreFxPipe_" + name));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return true; }
+    }
+
     /// <summary>Sends one message to the running app. Null when SwiftGet is not running or did not answer in time.</summary>
     public static async Task<JsonObject?> SendAsync(JsonObject message, TimeSpan timeout, string? pipeName = null, CancellationToken ct = default)
     {
+        if (!Exists(pipeName)) return null;
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(timeout);
         try
@@ -106,9 +123,18 @@ public sealed class AppPipeServer : IAsyncDisposable
         _name = pipeName ?? AppPipe.DefaultName;
     }
 
-    public void Start() => _loop = Task.Run(LoopAsync);
+    /// <summary>Opens the pipe (it exists when this returns) and starts answering.</summary>
+    public void Start()
+    {
+        NamedPipeServerStream? first = null;
+        try { first = Create(); } catch (IOException) { }
+        _loop = Task.Run(() => LoopAsync(first));
+    }
 
-    private async Task LoopAsync()
+    private NamedPipeServerStream Create() => new(_name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
+        PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+
+    private async Task LoopAsync(NamedPipeServerStream? first)
     {
         var ct = _cts.Token;
         while (!ct.IsCancellationRequested)
@@ -116,8 +142,8 @@ public sealed class AppPipeServer : IAsyncDisposable
             NamedPipeServerStream server;
             try
             {
-                server = new NamedPipeServerStream(_name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances,
-                    PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+                server = first ?? Create();
+                first = null;
             }
             catch (IOException)
             {

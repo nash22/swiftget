@@ -60,14 +60,31 @@ public sealed class DialogService(MainWindow window, DownloadManager manager, IS
 
     public void Attach(MainViewModel main) => _main = main;
 
-    private XamlRoot Root => window.Content.XamlRoot;
+    /// <summary>
+    /// The window's XAML root. After a start in the tray the window has never been shown, so its content loads only
+    /// once it is shown; wait for that (dialogs cannot open on a window that has not loaded).
+    /// </summary>
+    private async Task<XamlRoot> RootAsync()
+    {
+        var content = (FrameworkElement)window.Content;
+        if (content.XamlRoot is null || !content.IsLoaded)
+        {
+            var loaded = new TaskCompletionSource();
+            RoutedEventHandler? handler = null;
+            handler = (_, _) => { content.Loaded -= handler; loaded.TrySetResult(); };
+            content.Loaded += handler;
+            window.ShowAndActivate();
+            await Task.WhenAny(loaded.Task, Task.Delay(TimeSpan.FromSeconds(5)));
+        }
+        return content.XamlRoot!;
+    }
 
     private async Task<ContentDialogResult> ShowAsync(ContentDialog dialog)
     {
         await _oneAtATime.WaitAsync();
         try
         {
-            dialog.XamlRoot = Root;
+            dialog.XamlRoot = await RootAsync();
             dialog.RequestedTheme = ElementTheme.Light;
             return await dialog.ShowAsync();
         }
@@ -147,7 +164,7 @@ public sealed class DialogService(MainWindow window, DownloadManager manager, IS
 
     public async Task ShowOptionsAsync(OptionsViewModel vm)
     {
-        var dialog = new OptionsDialog(vm, this);
+        var dialog = new OptionsDialog(vm, this, shell);
         if (await ShowAsync(dialog) == ContentDialogResult.Primary) vm.Save();
     }
 

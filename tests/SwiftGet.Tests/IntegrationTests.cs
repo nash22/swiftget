@@ -80,6 +80,8 @@ public static class IntegrationTests
         Assert.True(LaunchCommand.Parse(["chrome-extension://ohdibbdblaphekkpciofmpbkhkebkdkk/", "--parent-window=0"]).HostMode, "chrome");
         Assert.True(LaunchCommand.Parse([@"C:\Users\you\AppData\Local\SwiftGet\nmhost\com.swiftget.host.firefox.json", "swiftget@swiftget.app"]).HostMode, "firefox");
         Assert.False(LaunchCommand.Parse([]).HostMode, "plain start");
+        var toast = LaunchCommand.Parse(["----AppNotificationActivated:", "-Embedding"]);
+        Assert.True(toast.Problems.Count == 0 && !toast.HasWork, "started by a notification click: nothing to complain about");
         Assert.False(LaunchCommand.Parse([]).HasWork, "nothing to do");
 
         var back = LaunchCommand.FromMessage(LaunchCommand.Parse(["/d", "https://files.invalid/a.zip", "/f", "n.zip", "/a"]).ToMessage());
@@ -120,7 +122,8 @@ public static class IntegrationTests
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var none = await AppPipe.SendAsync(new JsonObject { ["type"] = "ping" }, TimeSpan.FromMilliseconds(400), "SwiftGetTest-nobody");
         Assert.True(none is null, "no server, no answer");
-        Assert.True(sw.Elapsed.TotalSeconds < 3, "gives up quickly");
+        Assert.True(sw.Elapsed.TotalSeconds < 0.2, $"answers at once when nothing runs ({sw.ElapsedMilliseconds} ms)");
+        Assert.True(AppPipe.Exists(name), "running server is seen");
     }
 
     [Test]

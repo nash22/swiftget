@@ -55,6 +55,9 @@ public sealed record LaunchCommand
         {
             var a = args[i].Trim();
             if (a.Length == 0) continue;
+            // Windows adds these when it starts SwiftGet for a click on one of its notifications.
+            if (a.StartsWith("----", StringComparison.Ordinal) || a.Equals("-Embedding", StringComparison.OrdinalIgnoreCase)
+                || a.Equals("/Embedding", StringComparison.OrdinalIgnoreCase)) continue;
             var sw = a.Length >= 2 && (a[0] == '/' || a[0] == '-') && !a.StartsWith("//", StringComparison.Ordinal)
                 ? a.TrimStart('/', '-').ToLowerInvariant() : null;
             string? Next() => i + 1 < args.Count ? args[++i] : null;

@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using SwiftGet.Core;
+using SwiftGet.Core.Integration;
 using SwiftGet.Core.Storage;
 
 namespace SwiftGet.App;
@@ -23,6 +24,9 @@ public partial class App : Application
 
     public static DownloadManager Manager { get; private set; } = null!;
 
+    /// <summary>The command line of this launch (set by Program.Main).</summary>
+    public static LaunchCommand StartupCommand { get; set; } = LaunchCommand.Parse([]);
+
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         var store = new Store(AppPaths.DataDirectory());
@@ -32,8 +36,9 @@ public partial class App : Application
         Manager.Load();
         Manager.Start();
 
-        _window = new MainWindow(Manager);
-        _window.Activate();
+        _window = new MainWindow(Manager, StartupCommand);
+        // "--minimized" (started by the browser extension, or at sign-in): only the tray icon.
+        if (!StartupCommand.Minimized) _window.Activate();
     }
 
     /// <summary>A second launch of SwiftGet asked this one to show itself.</summary>

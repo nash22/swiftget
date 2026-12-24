@@ -4,8 +4,9 @@ A rewrite of SwiftGet in C# with a native Windows 11 interface (WinUI 3, Windows
 classic download-manager layout: menu bar, big toolbar, Categories tree, and a list with
 File Name · Q · Size · Status · Time left · Transfer rate · Last Try Date · Description.
 
-This is **step 1 of the rewrite**: the download engine and the main window. Torrents, video pages, browser
-integration, the command line and the local API from SwiftGet 2 come in later steps (see the end of this file).
+Done so far: **step 1** (download engine and main window) and **step 2** (tray icon, clipboard monitoring,
+browser extension, command line, notifications). Torrents, video pages, FTP, the local API and MCP server come
+in later steps (see the end of this file).
 
 ## What works in this step
 
@@ -41,6 +42,44 @@ integration, the command line and the local API from SwiftGet 2 come in later st
 - Only one SwiftGet runs at a time: starting it again brings the open window to the front.
 - Portable mode: put an empty file named `portable` next to `SwiftGet.exe`.
 
+## Step 2: tray, clipboard, browsers, command line
+
+**Notification area (tray).** Closing the window keeps SwiftGet running with its icon in the notification area;
+downloads go on. Click the icon to open SwiftGet; right-click for Add URL, Start queue, Stop all downloads,
+Speed limiter, clipboard watching and Exit. The tooltip shows what is downloading. Turn this off in
+Options → General to make the X quit.
+
+**Clipboard.** Copy a link to a file (a type from Options → Browser integration, e.g. .zip .exe .iso .mp4)
+in any program and the Download File Info dialog opens. Links already in the list, web pages and SwiftGet's own
+"Copy address" are ignored.
+
+**Browser extension.** The SwiftGet 2 extension works unchanged with SwiftGet 3 (same messages, same host
+name `com.swiftget.host`, same extension id). SwiftGet registers itself with Chrome, Edge, Chromium, Brave,
+Vivaldi, Opera and Firefox every time it starts (per user, no administrator rights). Add the extension once:
+
+- Chrome, Edge, Brave, Vivaldi, Opera: Extensions page → Developer mode → Load unpacked → the
+  `Extension\Chromium` folder next to SwiftGet.exe (Options → Browser integration → Show the extension folder).
+- Firefox: about:debugging → This Firefox → Load Temporary Add-on → `Extension\Firefox\manifest.json`.
+
+Downloads of the chosen file types go to SwiftGet with the page's address and cookies (so links that need a
+login work) and the browser's file name. When SwiftGet is not running, the browser keeps the download;
+"Download with SwiftGet" in the right-click menu starts SwiftGet first. Video pages answer "not yet" until the
+video step, and the page button stays hidden.
+
+**Command line**, IDM-compatible, so existing scripts keep working:
+
+```
+SwiftGet.exe https://example.com/file.zip                  opens Download File Info for it
+SwiftGet.exe /d URL [/p folder] [/f name] [/n] [/a]        /n = no dialog, start now; /a = add to the queue only
+SwiftGet.exe /s                                            start the main queue
+SwiftGet.exe --minimized                                   start in the notification area
+```
+
+When SwiftGet is already running, a new launch hands its command line to it and exits.
+
+**Notifications.** Windows notifications for finished downloads (when the Download complete window is not
+shown, e.g. queue downloads), failed downloads and finished queues, with Open and Open folder buttons.
+
 ## Build
 
 Requirements: Windows 10 1809 or later, the [.NET 10 SDK](https://dotnet.microsoft.com/download), and Visual Studio 2022/2026 with
@@ -70,15 +109,15 @@ src/SwiftGet.Core           the engine: no Windows or UI code, no NuGet packages
   DownloadManager.cs          the list: queues, schedules, retries, speeds, saving
 src/SwiftGet.Presentation   view models for every window and dialog (plain .NET, tested)
 src/SwiftGet.App            the WinUI 3 app: XAML, controls, dialogs, Windows services
-tests/SwiftGet.Tests        36 tests against a real local web server (no test framework needed)
+  Integration/                browser rules, native messaging host, app pipe, command line, host registration
+tests/SwiftGet.Tests        47 tests against a real local web server (no test framework needed)
+extension/                  the browser extension (Chromium and Firefox), shipped next to SwiftGet.exe
 ```
 
 Everything the window does is in the view models, so it is covered by the tests; the XAML only displays it.
 
 ## Next steps of the rewrite
 
-1. Tray icon and "minimize to tray", clipboard monitoring, download-complete notifications.
-2. Browser integration: the SwiftGet 2 browser extension talks to the new app (native messaging host).
-3. Command line with IDM-style switches, local API and MCP server.
-4. FTP/FTPS, torrents (MonoTorrent), video pages (yt-dlp).
-5. Installer (MSIX and a classic setup.exe), Dark mode and the Windows 11 styled variant of the layout.
+3. FTP/FTPS, torrents (MonoTorrent), video pages (yt-dlp) — then the extension's video button comes back.
+4. Local API and MCP server, a console command-line tool.
+5. Installer (MSIX and a classic setup.exe, start with Windows), Dark mode and the Windows 11 styled variant of the layout.

@@ -33,5 +33,8 @@
 
   <ItemGroup>
     <Content Include="Assets\**" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The browser extension ships next to SwiftGet.exe, to load from the browser's Extensions page. -->
+    <Content Include="..\..\extension\chromium\**" Link="Extension\Chromium\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\extension\firefox\**" Link="Extension\Firefox\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

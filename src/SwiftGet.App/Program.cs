@@ -3,13 +3,19 @@ using System.Runtime.InteropServices;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
+using SwiftGet.Core.Integration;
+using SwiftGet.Core.Storage;
 
 namespace SwiftGet.App;
 
 /// <summary>
-/// Entry point. Only one SwiftGet runs at a time: a second launch hands its activation to the first one
-/// (which brings its window to the front) and exits, so two copies never write the same download list.
-/// This follows the Windows App SDK "single-instanced app" pattern.
+/// Entry point. SwiftGet.exe has three jobs:
+/// <list type="number">
+/// <item>Started by a browser: it is the native host for the extension (no window; see <see cref="NativeHost"/>).</item>
+/// <item>Started while SwiftGet already runs: it hands its command line (links, IDM-style switches) to the running
+/// SwiftGet and exits, so two copies never write the same download list.</item>
+/// <item>Otherwise: it starts the app.</item>
+/// </list>
 /// </summary>
 public static partial class Program
 {
@@ -18,8 +24,21 @@ public static partial class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        var command = LaunchCommand.Parse(args);
+        if (command.HostMode) return RunNativeHost();
+
+        // Already running: pass the command line on. This process was started by the user, so it may let the
+        // running SwiftGet come to the front.
+        if (AppPipe.Exists())
+        {
+            NativeHost.AllowForeground(-1);
+            var reply = AppPipe.SendAsync(command.ToMessage(), TimeSpan.FromSeconds(3)).GetAwaiter().GetResult();
+            if (AppPipe.IsOk(reply)) return 0;
+        }
+
         WinRT.ComWrappersSupport.InitializeComWrappers();
         if (RedirectedToRunningInstance()) return 0;
+        App.StartupCommand = command;
 
         Application.Start(_ =>
         {
@@ -28,6 +47,45 @@ public static partial class Program
             _ = new App();
         });
         return 0;
+    }
+
+    /// <summary>The browser's native messaging host: reads messages on stdin, answers on stdout, then exits.</summary>
+    private static int RunNativeHost()
+    {
+        try
+        {
+            var store = new Store(AppPaths.DataDirectory());
+            CrashLog.Folder = store.DataDir;
+            var host = new NativeHost(
+                (message, timeout) => AppPipe.SendAsync(message, timeout),
+                () => CaptureRules.From(store.LoadSettings()),
+                StartMinimized);
+            using var input = Console.OpenStandardInput();
+            using var output = Console.OpenStandardOutput();
+            host.RunAsync(input, output).GetAwaiter().GetResult();
+            return 0;
+        }
+        catch (Exception e)
+        {
+            CrashLog.Write(e);
+            return 1;
+        }
+    }
+
+    /// <summary>Starts SwiftGet in the notification area. Through the shell, so it does not inherit the browser's pipes.</summary>
+    private static bool StartMinimized()
+    {
+        try
+        {
+            var exe = Environment.ProcessPath;
+            if (exe is null) return false;
+            Process.Start(new ProcessStartInfo(exe, "--minimized") { UseShellExecute = true });
+            return true;
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            return false;
+        }
     }
 
     private static bool RedirectedToRunningInstance()
