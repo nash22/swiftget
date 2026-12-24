@@ -18,7 +18,8 @@ public sealed class OptionsViewModel : ObservableObject
     private double _connections, _maxConcurrent, _maxRetries, _limitKBps;
     private bool _limiterOn, _showProgress, _showComplete, _closeToTray, _clipboard, _notifications, _capture;
     private string _captureTypes, _excludeSites;
-    private double _minKB;
+    private double _minKB, _seedRatio, _uploadKB;
+    private bool _videoButton;
     private string _root, _userAgent;
 
     public OptionsViewModel(DownloadManager mgr)
@@ -41,6 +42,14 @@ public sealed class OptionsViewModel : ObservableObject
         _captureTypes = s.CaptureTypes;
         _excludeSites = s.CaptureExcludeSites;
         _minKB = s.CaptureMinKB;
+        _seedRatio = s.TorrentSeedRatio;
+        _uploadKB = s.TorrentUploadLimitKBps;
+        _videoButton = s.CaptureVideoButton;
+        var tools = mgr.VideoTools;
+        VideoStatus = tools.Available
+            ? "Video pages: yt-dlp found" + (tools.Ffmpeg is null ? " (ffmpeg missing: only single-file qualities)." : ", ffmpeg found.")
+            : "Video pages: yt-dlp not found (it belongs in the Tools folder next to SwiftGet.exe).";
+        TorrentStatus = mgr.TorrentEngine is null ? "Torrents: not available in this build." : "Torrents: ready.";
         foreach (var c in Categories.All.Prepend(Categories.General))
             Folders.Add(new CategoryFolderViewModel(c, s.CategoryFolders.TryGetValue(c, out var f) ? f : ""));
     }
@@ -74,6 +83,13 @@ public sealed class OptionsViewModel : ObservableObject
     public string ExtensionFolder { get; init; } = "";
     public string BrowserStatus { get; init; } = "";
 
+    // ---- Torrents and videos
+    public double TorrentSeedRatio { get => _seedRatio; set => Set(ref _seedRatio, double.IsNaN(value) ? 0 : Math.Clamp(Math.Round(value, 1), 0, 100)); }
+    public double TorrentUploadLimitKBps { get => _uploadKB; set => Set(ref _uploadKB, Clamp(value, 0, 10_000_000)); }
+    public bool CaptureVideoButton { get => _videoButton; set => Set(ref _videoButton, value); }
+    public string VideoStatus { get; }
+    public string TorrentStatus { get; }
+
     public bool Saved { get; private set; }
 
     private static double Clamp(double v, double lo, double hi) => double.IsNaN(v) ? lo : Math.Clamp(Math.Round(v), lo, hi);
@@ -98,6 +114,9 @@ public sealed class OptionsViewModel : ObservableObject
         s.CaptureTypes = types.Count > 0 ? string.Join(' ', types) : Core.Integration.CaptureRules.DefaultTypes;
         s.CaptureExcludeSites = CaptureExcludeSites.Trim();
         s.CaptureMinKB = (int)CaptureMinKB;
+        s.TorrentSeedRatio = TorrentSeedRatio;
+        s.TorrentUploadLimitKBps = (long)TorrentUploadLimitKBps;
+        s.CaptureVideoButton = CaptureVideoButton;
         foreach (var f in Folders)
         {
             if (string.IsNullOrWhiteSpace(f.Folder)) s.CategoryFolders.Remove(f.Category);

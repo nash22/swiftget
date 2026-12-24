@@ -19,7 +19,7 @@ public sealed class TorrentFileRow : ObservableObject
     }
 
     public TorrentFileInfo File { get; }
-    public string Path => File.Path;
+    public string FilePath => File.Path;
     public string SizeText { get; }
     public string IconGlyph { get; }
     public string IconColor { get; }
@@ -144,8 +144,8 @@ public sealed class AddTorrentViewModel : ObservableObject
             Kind = DownloadKind.Torrent,
             FileName = FileNames.Sanitize(_meta.Name, "torrent"),
             Directory = Folder.Trim(),
-            Category = biggest is null ? Categories.General : Categories.Detect(biggest.Path),
-            Description = Source.StartsWith("magnet:", StringComparison.OrdinalIgnoreCase) ? "" : Path.GetFileName(Source),
+            Category = biggest is null ? Categories.General : Categories.Detect(biggest.FilePath),
+            Description = Source.StartsWith("magnet:", StringComparison.OrdinalIgnoreCase) ? "" : System.IO.Path.GetFileName(Source),
             TorrentFiles = chosen.Count == Files.Count ? null : chosen,
             SeedRatio = SeedRatio,
             TotalBytes = Files.Where(f => f.Selected).Sum(f => f.File.Size),

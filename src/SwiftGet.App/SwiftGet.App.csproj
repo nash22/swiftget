@@ -29,6 +29,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\SwiftGet.Presentation\SwiftGet.Presentation.csproj" />
+    <ProjectReference Include="..\SwiftGet.Torrents\SwiftGet.Torrents.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -36,5 +37,7 @@
     <!-- The browser extension ships next to SwiftGet.exe, to load from the browser's Extensions page. -->
     <Content Include="..\..\extension\chromium\**" Link="Extension\Chromium\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\extension\firefox\**" Link="Extension\Firefox\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- yt-dlp.exe and ffmpeg.exe for video pages; the build workflow downloads them into tools-bin. -->
+    <Content Include="..\..\tools-bin\*.exe" Link="Tools\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\tools-bin')" />
   </ItemGroup>
 </Project>

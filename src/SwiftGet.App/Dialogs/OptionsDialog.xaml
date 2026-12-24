@@ -100,6 +100,21 @@
                 </StackPanel>
             </Border>
 
+            <TextBlock Text="Torrents and videos" Style="{StaticResource SectionStyle}" />
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <NumberBox Header="Seed torrents until uploaded × size (0 = no seeding)" Minimum="0" Maximum="100" SmallChange="0.5"
+                           SpinButtonPlacementMode="Compact" Value="{x:Bind Vm.TorrentSeedRatio, Mode=TwoWay}" />
+                <NumberBox Grid.Column="1" Header="Torrent upload limit, KB/sec (0 = none)" Minimum="0" SpinButtonPlacementMode="Compact"
+                           Value="{x:Bind Vm.TorrentUploadLimitKBps, Mode=TwoWay}" />
+            </Grid>
+            <CheckBox Content="Show a 'Download video' button on video pages (browser extension)" IsChecked="{x:Bind Vm.CaptureVideoButton, Mode=TwoWay}" />
+            <TextBlock Text="{x:Bind Vm.VideoStatus}" FontSize="12.5" TextWrapping="Wrap" Foreground="{StaticResource ClassicSubTextBrush}" />
+            <TextBlock Text="{x:Bind Vm.TorrentStatus}" FontSize="12.5" TextWrapping="Wrap" Foreground="{StaticResource ClassicSubTextBrush}" />
+
             <TextBlock Text="General" Style="{StaticResource SectionStyle}" />
             <CheckBox Content="Keep running in the notification area when the window is closed" IsChecked="{x:Bind Vm.CloseToTray, Mode=TwoWay}" />
             <CheckBox Content="Watch the clipboard: a copied link to a file of the types above opens the Add dialog"

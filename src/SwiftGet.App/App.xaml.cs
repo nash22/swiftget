@@ -33,6 +33,16 @@ public partial class App : Application
         CrashLog.Folder = store.DataDir;
         var settings = store.LoadSettings();
         Manager = new DownloadManager(store, settings);
+        try
+        {
+            Manager.TorrentEngine = new Torrents.MonoTorrentEngine(store.DataDir, settings.GlobalLimitBytes,
+                Math.Max(0, settings.TorrentUploadLimitKBps) * 1024);
+        }
+        catch (Exception e)
+        {
+            // Without torrents the rest of SwiftGet still works; the Torrent button stays off.
+            CrashLog.Write(e);
+        }
         Manager.Load();
         Manager.Start();
 

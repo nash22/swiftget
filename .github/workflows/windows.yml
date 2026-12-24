@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+env:
+  FFMPEG_ZIP: https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-lgpl.zip
+  YTDLP_EXE: https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe
+
 jobs:
   tests:
     strategy:
@@ -16,8 +20,25 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - name: Engine and view-model tests
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test tools (FTP server, yt-dlp)
+        run: pip install pyftpdlib pyopenssl yt-dlp
+      - name: ffmpeg (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: ffmpeg (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Invoke-WebRequest $env:FFMPEG_ZIP -OutFile ffmpeg.zip
+          Expand-Archive ffmpeg.zip -DestinationPath ffmpeg-dl
+          (Get-ChildItem ffmpeg-dl -Recurse -Filter ffmpeg.exe | Select-Object -First 1).DirectoryName | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+      - name: Engine, FTP, video and view-model tests
         run: dotnet run -c Release --project tests/SwiftGet.Tests
+      - name: Torrent library builds
+        run: dotnet build -c Release src/SwiftGet.Torrents
 
   app:
     needs: tests
@@ -31,11 +52,25 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: yt-dlp and ffmpeg to ship next to SwiftGet.exe
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force tools-bin | Out-Null
+          Invoke-WebRequest $env:YTDLP_EXE -OutFile tools-bin/yt-dlp.exe
+          Invoke-WebRequest $env:FFMPEG_ZIP -OutFile ffmpeg.zip
+          Expand-Archive ffmpeg.zip -DestinationPath ffmpeg-dl
+          Copy-Item (Get-ChildItem ffmpeg-dl -Recurse -Filter ffmpeg.exe | Select-Object -First 1).FullName tools-bin/
+          Get-ChildItem tools-bin
+
       - name: Build the Windows app (WinUI 3, self-contained)
         run: >
           dotnet publish src/SwiftGet.App/SwiftGet.App.csproj -c Release
           -r win-${{ matrix.arch == 'x64' && 'x64' || 'arm64' }} -p:Platform=${{ matrix.arch }}
           -o out/SwiftGet
+
+      - name: Third-party notices
+        shell: pwsh
+        run: Copy-Item THIRD-PARTY-NOTICES.md out/SwiftGet/
 
       - name: Start the app and check that it keeps running
         if: matrix.arch == 'x64'

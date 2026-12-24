@@ -5,6 +5,7 @@
     </Project>
     <Project Path="src/SwiftGet.Core/SwiftGet.Core.csproj" />
     <Project Path="src/SwiftGet.Presentation/SwiftGet.Presentation.csproj" />
+    <Project Path="src/SwiftGet.Torrents/SwiftGet.Torrents.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/SwiftGet.Tests/SwiftGet.Tests.csproj" />

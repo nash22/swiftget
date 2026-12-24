@@ -4,9 +4,9 @@ A rewrite of SwiftGet in C# with a native Windows 11 interface (WinUI 3, Windows
 classic download-manager layout: menu bar, big toolbar, Categories tree, and a list with
 File Name · Q · Size · Status · Time left · Transfer rate · Last Try Date · Description.
 
-Done so far: **step 1** (download engine and main window) and **step 2** (tray icon, clipboard monitoring,
-browser extension, command line, notifications). Torrents, video pages, FTP, the local API and MCP server come
-in later steps (see the end of this file).
+Done so far: **step 1** (download engine and main window), **step 2** (tray icon, clipboard monitoring,
+browser extension, command line, notifications) and **step 3** (FTP/FTPS, open directories, video pages, torrents).
+The local API, MCP server and an installer come next (see the end of this file).
 
 ## What works in this step
 
@@ -80,10 +80,34 @@ When SwiftGet is already running, a new launch hands its command line to it and 
 **Notifications.** Windows notifications for finished downloads (when the Download complete window is not
 shown, e.g. queue downloads), failed downloads and finished queues, with Open and Open folder buttons.
 
+## Step 3: FTP, open directories, video pages, torrents
+
+**FTP and FTPS.** `ftp://[user[:password]@]host/path` (anonymous without a user) and `ftps://…` (encrypted:
+explicit TLS on port 21, implicit on 990). Same engine as HTTP: several connections per file (up to 4 — FTP servers
+limit them), resume, retries; a changed file on the server starts over. Wrong passwords and missing files are not retried.
+
+**Open directories** (Tasks → Download a folder, or paste a folder address into Add URL). Reads "Index of /…" folder
+listings (Apache, nginx, IIS, lighttpd, Caddy…) and FTP folders, with sub-folders to the depth you choose. Tick files,
+filter by type, extension or name, and download them into a folder, keeping the folder structure. They go into a queue,
+so they download a few at a time.
+
+**Video pages** (Video button, Tasks → Download video, or the extension's "Download video" button on the page).
+yt-dlp reads the page and SwiftGet offers Best quality, each resolution, and Audio only, with the expected size;
+ffmpeg joins video and audio. Stop and Resume continue where they were. yt-dlp and ffmpeg ship in the `Tools` folder
+next to SwiftGet.exe (replace them there to update).
+
+**Torrents** (Torrent button, Tasks → Add torrent, magnet links pasted into Add URL or opened from the browser,
+`.torrent` files on the command line). Choose the files, the folder and the seed ratio; DHT, port forwarding and
+resume data are on. Finished torrents show "Seeding" with the upload speed until the ratio is reached; Stop ends
+seeding. Built on MonoTorrent.
+
+The tree has Torrents and Videos nodes; Options has the seed ratio, a torrent upload limit and the video-button switch.
+
 ## Build
 
 Requirements: Windows 10 1809 or later, the [.NET 10 SDK](https://dotnet.microsoft.com/download), and Visual Studio 2022/2026 with
-"WinUI application development" if you want the designer (not needed to build).
+"WinUI application development" if you want the designer (not needed to build). The FTP and video tests also need
+Python with `pip install pyftpdlib pyopenssl yt-dlp` and ffmpeg on PATH; without them those tests are skipped.
 
 ```powershell
 # tests (also run on Linux and macOS: they need no Windows parts)
@@ -109,8 +133,11 @@ src/SwiftGet.Core           the engine: no Windows or UI code, no NuGet packages
   DownloadManager.cs          the list: queues, schedules, retries, speeds, saving
 src/SwiftGet.Presentation   view models for every window and dialog (plain .NET, tested)
 src/SwiftGet.App            the WinUI 3 app: XAML, controls, dialogs, Windows services
+  Engine/SegmentedDownloader  parts, connections, resume for any IRangeSource (HttpSource, FtpSource)
+  Engine/Ftp.cs               FTP/FTPS client; Engine/DirectoryScanner.cs open directories; Engine/Video.cs yt-dlp
   Integration/                browser rules, native messaging host, app pipe, command line, host registration
-tests/SwiftGet.Tests        47 tests against a real local web server (no test framework needed)
+src/SwiftGet.Torrents       torrents on MonoTorrent (behind the core's ITorrentEngine)
+tests/SwiftGet.Tests        67 tests against real local web and FTP servers and yt-dlp (no test framework needed)
 extension/                  the browser extension (Chromium and Firefox), shipped next to SwiftGet.exe
 ```
 
@@ -118,6 +145,5 @@ Everything the window does is in the view models, so it is covered by the tests;
 
 ## Next steps of the rewrite
 
-3. FTP/FTPS, torrents (MonoTorrent), video pages (yt-dlp) — then the extension's video button comes back.
-4. Local API and MCP server, a console command-line tool.
-5. Installer (MSIX and a classic setup.exe, start with Windows), Dark mode and the Windows 11 styled variant of the layout.
+1. Local API and MCP server, a console command-line tool.
+2. Installer (MSIX and a classic setup.exe, start with Windows), Dark mode and the Windows 11 styled variant of the layout.

@@ -26,6 +26,9 @@
                 </MenuBar.Resources>
                 <MenuBarItem Title="Tasks">
                     <MenuFlyoutItem Text="Add new download..." Command="{x:Bind Vm.AddUrlCommand}" KeyboardAcceleratorTextOverride="Ctrl+N" />
+                    <MenuFlyoutItem Text="Download a folder (open directory)..." Command="{x:Bind Vm.OpenDirectoryCommand}" />
+                    <MenuFlyoutItem Text="Download video..." Command="{x:Bind Vm.VideoCommand}" />
+                    <MenuFlyoutItem Text="Add torrent..." Command="{x:Bind Vm.TorrentCommand}" />
                     <MenuFlyoutSeparator />
                     <MenuFlyoutItem Text="Scheduler..." Command="{x:Bind Vm.SchedulerCommand}" />
                     <MenuFlyoutItem Text="Start queue" Command="{x:Bind Vm.StartQueueCommand}" />
@@ -165,13 +168,13 @@
                         </StackPanel>
                     </Button>
                     <Border Style="{StaticResource ToolbarSeparatorStyle}" />
-                    <Button Style="{StaticResource ToolbarButtonStyle}" Command="{x:Bind Vm.TorrentCommand}" ToolTipService.ToolTip="Torrents come in a later step of the rewrite">
+                    <Button Style="{StaticResource ToolbarButtonStyle}" Command="{x:Bind Vm.TorrentCommand}" ToolTipService.ToolTip="Add a torrent: magnet link, .torrent address or file">
                         <StackPanel Spacing="5">
                             <controls:ToolIcon Fill="#7B4FC9" Glyph="M11 9v7a5 5 0 0 0 10 0V9h-3.5v7a1.5 1.5 0 0 1-3 0V9z" />
                             <TextBlock Text="Torrent" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource ToolbarButtonStyle}" Command="{x:Bind Vm.VideoCommand}" ToolTipService.ToolTip="Video pages come in a later step of the rewrite">
+                    <Button Style="{StaticResource ToolbarButtonStyle}" Command="{x:Bind Vm.VideoCommand}" ToolTipService.ToolTip="Download a video from a web page (YouTube and many other sites)">
                         <StackPanel Spacing="5">
                             <controls:ToolIcon Fill="#C239B3" Glyph="M10 11h12v10H10zM14.5 13.5v5l4-2.5z" />
                             <TextBlock Text="Video" HorizontalAlignment="Center" />

@@ -162,6 +162,47 @@ public sealed class DialogService(MainWindow window, DownloadManager manager, IS
         return anyFinished && also.IsChecked == true;
     }
 
+    public async Task<bool?> ShowOpenDirectoryAsync(OpenDirectoryViewModel vm)
+    {
+        var result = await ShowAsync(new OpenDirectoryDialog(vm, this));
+        return result switch
+        {
+            ContentDialogResult.Primary => true,
+            ContentDialogResult.Secondary => false,
+            _ => null,
+        };
+    }
+
+    public async Task<AddMode?> ShowVideoAsync(AddVideoViewModel vm)
+    {
+        var result = await ShowAsync(new AddVideoDialog(vm, this));
+        return result switch
+        {
+            ContentDialogResult.Primary => AddMode.StartNow,
+            ContentDialogResult.Secondary => AddMode.Later,
+            _ => null,
+        };
+    }
+
+    public async Task<AddMode?> ShowTorrentAsync(AddTorrentViewModel vm)
+    {
+        var result = await ShowAsync(new AddTorrentDialog(vm, this, v => _main?.BrowseTorrentAsync(v) ?? Task.CompletedTask));
+        return result switch
+        {
+            ContentDialogResult.Primary => AddMode.StartNow,
+            ContentDialogResult.Secondary => AddMode.Later,
+            _ => null,
+        };
+    }
+
+    public async Task<string?> PickTorrentFileAsync()
+    {
+        var picker = new FileOpenPicker(window.AppWindow.Id);
+        picker.FileTypeFilter.Add(".torrent");
+        var result = await picker.PickSingleFileAsync();
+        return result?.Path;
+    }
+
     public async Task ShowOptionsAsync(OptionsViewModel vm)
     {
         var dialog = new OptionsDialog(vm, this, shell);
