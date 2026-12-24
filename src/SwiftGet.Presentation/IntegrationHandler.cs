@@ -20,7 +20,7 @@ public sealed class IntegrationHandler(MainViewModel main, DownloadManager mgr, 
                 return new JsonObject { ["ok"] = true, ["running"] = true, ["pid"] = Environment.ProcessId, ["version"] = Version };
 
             case "rules":
-                return new JsonObject { ["ok"] = true, ["rules"] = CaptureRules.From(mgr.Settings).ToJson() };
+                return new JsonObject { ["ok"] = true, ["rules"] = Rules(mgr).ToJson() };
 
             case "download":
             {
@@ -37,7 +37,15 @@ public sealed class IntegrationHandler(MainViewModel main, DownloadManager mgr, 
             }
 
             case "video":
-                return AppPipe.Error("Downloading from video pages comes in a later step of SwiftGet 3");
+            {
+                if (!mgr.VideoTools.Available) return AppPipe.Error("yt-dlp was not found next to SwiftGet.exe");
+                var page = AppPipe.Str(msg, "url") ?? AppPipe.Str(msg, "pageUrl");
+                if (page is null || !Uri.TryCreate(page, UriKind.Absolute, out var pu) || pu.Scheme is not ("http" or "https"))
+                    return AppPipe.Error("not a web page address");
+                var title = AppPipe.Str(msg, "title");
+                await OnUiAsync(() => { main.RequestShow(); _ = main.AddVideoAsync(page, null, title); });
+                return new JsonObject { ["ok"] = true };
+            }
 
             case "command":
             {
@@ -54,6 +62,10 @@ public sealed class IntegrationHandler(MainViewModel main, DownloadManager mgr, 
                 return AppPipe.Error("unknown message type");
         }
     }
+
+    /// <summary>The extension's rules; the video button only when videos can be downloaded.</summary>
+    public static CaptureRules Rules(DownloadManager mgr)
+        => CaptureRules.From(mgr.Settings) with { VideoButton = mgr.Settings.CaptureVideoButton && mgr.VideoTools.Available };
 
     /// <summary>Runs <paramref name="action"/> on the UI thread and waits until it has started (not until a dialog closes).</summary>
     private Task OnUiAsync(Action action)

@@ -21,6 +21,9 @@ public interface IDialogService
     /// <summary>"Download a folder". True = Download now, false = Add to queue, null = cancelled.</summary>
     Task<bool?> ShowOpenDirectoryAsync(OpenDirectoryViewModel vm);
 
+    /// <summary>"Download video". Returns the button pressed, or null when cancelled.</summary>
+    Task<Core.AddMode?> ShowVideoAsync(AddVideoViewModel vm);
+
     Task ShowOptionsAsync(OptionsViewModel vm);
     Task ShowSchedulerAsync(SchedulerViewModel vm);
 

@@ -18,6 +18,8 @@ public sealed record CaptureRules
     public IReadOnlyList<string> Types { get; init; } = [];
     public int MinSizeKB { get; init; }
     public IReadOnlyList<string> ExcludeSites { get; init; } = [];
+    /// <summary>Show the extension's "Download video" button (only when yt-dlp is there to use it).</summary>
+    public bool VideoButton { get; init; }
 
     public static CaptureRules From(AppSettings s) => new()
     {
@@ -33,17 +35,14 @@ public sealed record CaptureRules
         .Split([' ', ',', ';', '\t', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
         .Select(t => t.TrimStart('.', '*').ToLowerInvariant()).Where(t => t.Length > 0).Distinct().ToList();
 
-    /// <summary>
-    /// The object the extension asks for with {"type":"rules"}. "videoButton" stays off until SwiftGet 3 can
-    /// download from video pages, so the extension does not show a button that would do nothing.
-    /// </summary>
+    /// <summary>The object the extension asks for with {"type":"rules"}.</summary>
     public JsonObject ToJson() => new()
     {
         ["enabled"] = Enabled,
         ["types"] = new JsonArray(Types.Select(t => (JsonNode)JsonValue.Create(t)!).ToArray()),
         ["minSizeKB"] = MinSizeKB,
         ["excludeSites"] = new JsonArray(ExcludeSites.Select(t => (JsonNode)JsonValue.Create(t)!).ToArray()),
-        ["videoButton"] = false,
+        ["videoButton"] = VideoButton,
     };
 
     public static string ExtensionOf(string? nameOrUrl)

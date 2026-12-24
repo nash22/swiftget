@@ -70,9 +70,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             () => _selection.Count == 1);
         ToggleCategoriesCommand = new RelayCommand(() => ShowCategories = !ShowCategories);
         ToggleLimiterCommand = new RelayCommand(ToggleLimiter);
-        // Torrents and video pages come in a later step of the rewrite; the buttons are there, switched off.
         TorrentCommand = new RelayCommand(() => { }, () => false);
-        VideoCommand = new RelayCommand(() => { }, () => false);
+        VideoCommand = new AsyncCommand(() => AddVideoAsync(null), null, Err);
 
         _mgr.ItemAdded += OnItemAdded;
         _mgr.ItemRemoved += OnItemRemoved;
@@ -229,7 +228,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public RelayCommand ToggleCategoriesCommand { get; }
     public RelayCommand ToggleLimiterCommand { get; }
     public RelayCommand TorrentCommand { get; }
-    public RelayCommand VideoCommand { get; }
+    public AsyncCommand VideoCommand { get; }
 
     public string StatusText { get => _statusText; private set => Set(ref _statusText, value); }
     public string SpeedText { get => _speedText; private set => Set(ref _speedText, value); }
@@ -524,6 +523,32 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var row = EnsureRow(item);
         if (mode == AddMode.StartNow && _mgr.Settings.ShowProgressWindow) _dialogs.ShowProgress(row);
         try { await probe; } catch (OperationCanceledException) { }
+    }
+
+    /// <summary>
+    /// "Download video": asks for the page (the clipboard's address if it holds one) unless given, reads its
+    /// qualities with yt-dlp and adds the chosen one.
+    /// </summary>
+    public async Task AddVideoAsync(string? url, string? referrer = null, string? title = null)
+    {
+        if (url is null)
+        {
+            string? clip = null;
+            try { clip = await _shell.GetClipboardTextAsync(); } catch (Exception e) when (e is not OutOfMemoryException) { }
+            url = await _dialogs.AskUrlAsync(LooksLikeUrl(clip) ? clip!.Trim() : null);
+            if (url is null) return;
+        }
+        var vm = new AddVideoViewModel(_mgr, url, referrer, title);
+        var load = vm.LoadAsync();
+        var mode = await _dialogs.ShowVideoAsync(vm);
+        vm.Cancel();
+        if (mode is not null && vm.CanDownload)
+        {
+            var item = vm.Commit(mode.Value);
+            var row = EnsureRow(item);
+            if (mode == AddMode.StartNow && _mgr.Settings.ShowProgressWindow) _dialogs.ShowProgress(row);
+        }
+        try { await load; } catch (OperationCanceledException) { }
     }
 
     /// <summary>"Download a folder": scans an open directory and adds the ticked files to a queue.</summary>

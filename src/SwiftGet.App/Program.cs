@@ -58,7 +58,11 @@ public static partial class Program
             CrashLog.Folder = store.DataDir;
             var host = new NativeHost(
                 (message, timeout) => AppPipe.SendAsync(message, timeout),
-                () => CaptureRules.From(store.LoadSettings()),
+                () =>
+                {
+                    var s = store.LoadSettings();
+                    return CaptureRules.From(s) with { VideoButton = s.CaptureVideoButton && Core.Engine.VideoTools.Find().Available };
+                },
                 StartMinimized);
             using var input = Console.OpenStandardInput();
             using var output = Console.OpenStandardOutput();

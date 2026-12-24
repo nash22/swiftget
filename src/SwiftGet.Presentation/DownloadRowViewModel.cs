@@ -9,7 +9,7 @@ public static class Glyphs
     public const string Download = "\uE896", Upload = "\uE898", Clock = "\uE823", Warning = "\uE7BA", Error = "\uEA39",
         Check = "\uE73E", Pause = "\uE769", Play = "\uE768", Stop = "\uE71A", Delete = "\uE74D", Settings = "\uE713",
         Calendar = "\uE787", Add = "\uE710", Sync = "\uE895", Folder = "\uE8B7", Document = "\uE8A5", Page = "\uE7C3",
-        Audio = "\uE8D6", Video = "\uE714", Zip = "\uE7B8", App = "\uECAA", Link = "\uE71B";
+        Audio = "\uE8D6", Video = "\uE714", Zip = "\uE7B8", App = "\uECAA", Link = "\uE71B", Torrent = "\uE968";
 
     public static (string Glyph, string Color) ForCategory(string category) => category switch
     {
@@ -90,6 +90,7 @@ public sealed class DownloadRowViewModel : ObservableObject
             DownloadStatus.Connecting => ("Connecting...", StatusTone.Active),
             DownloadStatus.Downloading => (total > 0 ? Format.Percent(progress) : Format.Size(done), StatusTone.Active),
             DownloadStatus.Verifying => ("Verifying...", StatusTone.Active),
+            DownloadStatus.Merging => ("Merging...", StatusTone.Active),
             DownloadStatus.Queued => ("Queued", StatusTone.Normal),
             DownloadStatus.Retrying => (RetryText(it), StatusTone.Warning),
             DownloadStatus.Error => ("Error", StatusTone.Error),
@@ -107,7 +108,7 @@ public sealed class DownloadRowViewModel : ObservableObject
 
         (QGlyph, QColor) = status switch
         {
-            DownloadStatus.Connecting or DownloadStatus.Downloading or DownloadStatus.Verifying => (Glyphs.Download, "#1E8E3E"),
+            DownloadStatus.Connecting or DownloadStatus.Downloading or DownloadStatus.Verifying or DownloadStatus.Merging => (Glyphs.Download, "#1E8E3E"),
             DownloadStatus.Retrying => (Glyphs.Warning, "#C27C00"),
             DownloadStatus.Error => (Glyphs.Error, "#C42B1C"),
             DownloadStatus.Queued => (Glyphs.Clock, "#0067C0"),

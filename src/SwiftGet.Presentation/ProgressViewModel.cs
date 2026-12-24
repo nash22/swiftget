@@ -148,6 +148,7 @@ public sealed class ProgressViewModel : ObservableObject
             DownloadStatus.Connecting => "Connecting...",
             DownloadStatus.Downloading => it.ActiveConnections > 0 ? "Receiving data..." : "Connecting...",
             DownloadStatus.Verifying => "Checking the file...",
+            DownloadStatus.Merging => "Joining video and audio...",
             DownloadStatus.Queued => "Waiting for a free slot",
             DownloadStatus.Retrying => $"{it.Error} – trying again " + (it.NextRetryAt is { } at
                                        ? $"in {Math.Max(1, Math.Ceiling((at - _time.GetLocalNow()).TotalSeconds)):0} sec" : "soon"),

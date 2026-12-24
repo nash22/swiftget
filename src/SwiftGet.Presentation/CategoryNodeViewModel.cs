@@ -60,9 +60,13 @@ public sealed class CategoryNodeViewModel : ObservableObject
             unfinished.Children.Add(new("unfinished/" + c, c, NodeKind.Category, i => !i.IsFinished && i.Category == c));
             finished.Children.Add(new("finished/" + c, c, NodeKind.Category, i => i.IsFinished && i.Category == c));
         }
+        var torrents = new CategoryNodeViewModel("torrents", "Torrents", NodeKind.Category, i => i.Kind == DownloadKind.Torrent,
+            Glyphs.Torrent, "#7B4FC9");
+        var videos = new CategoryNodeViewModel("videos", "Videos", NodeKind.Category, i => i.Kind == DownloadKind.Video,
+            Glyphs.Video, "#C239B3");
         var queuesRoot = new CategoryNodeViewModel("queues", "Queues", NodeKind.QueuesRoot, i => !i.IsFinished) { IsExpanded = true };
         foreach (var q in queues) queuesRoot.Children.Add(ForQueue(q));
-        return [all, unfinished, finished, queuesRoot];
+        return [all, unfinished, finished, torrents, videos, queuesRoot];
     }
 
     public static CategoryNodeViewModel ForQueue(DownloadQueue q)

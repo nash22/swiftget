@@ -16,6 +16,19 @@ public enum DownloadStatus
     Verifying,
     Complete,
     Error,
+    /// <summary>A video's separate video and audio are being joined (ffmpeg).</summary>
+    Merging,
+}
+
+/// <summary>What kind of download an item is; decides which engine runs it.</summary>
+public enum DownloadKind
+{
+    /// <summary>HTTP, HTTPS, FTP or FTPS file.</summary>
+    File,
+    /// <summary>A video page, through yt-dlp.</summary>
+    Video,
+    /// <summary>A .torrent file or magnet link.</summary>
+    Torrent,
 }
 
 /// <summary>One byte range of the file. <see cref="End"/> is inclusive; -1 means "until the server stops sending" (size unknown).</summary>
@@ -52,6 +65,9 @@ public sealed class DownloadItem
     public string Category { get; set; } = Categories.General;
     public string Description { get; set; } = "";
     public string QueueId { get; set; } = DownloadQueue.MainId;
+    public DownloadKind Kind { get; set; } = DownloadKind.File;
+    /// <summary>yt-dlp format selector of a video ("bv*[height&lt;=1080]+ba/b").</summary>
+    public string? VideoFormat { get; set; }
 
     public DownloadStatus Status { get; set; } = DownloadStatus.Stopped;
     public long TotalBytes { get; set; } = -1;
@@ -94,7 +110,7 @@ public sealed class DownloadItem
                             : Status == DownloadStatus.Complete ? 1 : 0;
 
     [JsonIgnore]
-    public bool IsActive => Status is DownloadStatus.Connecting or DownloadStatus.Downloading or DownloadStatus.Verifying;
+    public bool IsActive => Status is DownloadStatus.Connecting or DownloadStatus.Downloading or DownloadStatus.Verifying or DownloadStatus.Merging;
 
     [JsonIgnore] public bool IsFinished => Status == DownloadStatus.Complete;
 

@@ -32,6 +32,9 @@ public sealed class TestServer : IAsyncDisposable
 
     public void ChangeEtag() => _etagVersion++;
 
+    /// <summary>Fixed files served under /static/… (with Range support), e.g. a video and its page.</summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<string, (byte[] Data, string Type)> Static { get; } = new();
+
     public static byte ByteAt(long i) => (byte)((i * 31 + 7) % 251);
 
     public static byte[] Expected(long size)
@@ -107,6 +110,25 @@ public sealed class TestServer : IAsyncDisposable
                     return;
                 }
                 await ServeFile(ctx, size, ranges: true, etag: "\"f1\"");
+                return;
+            }
+            case "static":
+            {
+                var key = Uri.UnescapeDataString(path["/static/".Length..]);
+                if (!Static.TryGetValue(key, out var f)) { ctx.Response.StatusCode = 404; return; }
+                ctx.Response.ContentType = f.Type;
+                ctx.Response.Headers.AcceptRanges = "bytes";
+                var rh = ctx.Request.Headers.Range.ToString();
+                long from = 0, to = f.Data.Length - 1;
+                if (rh.Length > 0 && ParseRange(rh, f.Data.Length) is var (a, b))
+                {
+                    if (a >= f.Data.Length) { ctx.Response.StatusCode = 416; return; }
+                    (from, to) = (a, b);
+                    ctx.Response.StatusCode = 206;
+                    ctx.Response.Headers.ContentRange = $"bytes {from}-{to}/{f.Data.Length}";
+                }
+                ctx.Response.ContentLength = to - from + 1;
+                await WriteBytes(ctx, f.Data, from, to + 1);
                 return;
             }
             case "listing":
@@ -208,6 +230,27 @@ public sealed class TestServer : IAsyncDisposable
         }
         ctx.Response.StatusCode = 200;
         await WriteBody(ctx, 0, size, contentLength: true);
+    }
+
+    private async Task WriteBytes(HttpContext ctx, byte[] data, long from, long toExclusive)
+    {
+        long pos = from;
+        try
+        {
+            while (pos < toExclusive)
+            {
+                int len = (int)Math.Min(16 * 1024, toExclusive - pos);
+                int bps = BytesPerSecond;
+                if (bps > 0) len = Math.Min(len, Math.Max(1024, bps / 20));
+                await ctx.Response.Body.WriteAsync(data.AsMemory((int)pos, len), ctx.RequestAborted);
+                await ctx.Response.Body.FlushAsync(ctx.RequestAborted);
+                Interlocked.Add(ref BytesSent, len);
+                pos += len;
+                if (bps > 0) await Task.Delay(TimeSpan.FromSeconds((double)len / bps), ctx.RequestAborted);
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (IOException) { }
     }
 
     private async Task WriteBody(HttpContext ctx, long from, long toExclusive, bool contentLength)

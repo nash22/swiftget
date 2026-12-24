@@ -37,6 +37,8 @@ public sealed class AppSettings
     public int CaptureMinKB { get; set; }
     /// <summary>Sites whose downloads stay in the browser, separated by spaces or commas.</summary>
     public string CaptureExcludeSites { get; set; } = "";
+    /// <summary>The "Download video" button the extension adds to video pages.</summary>
+    public bool CaptureVideoButton { get; set; } = true;
 
     /// <summary>Saved list column widths, by column key.</summary>
     public Dictionary<string, double> ColumnWidths { get; set; } = new();

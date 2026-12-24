@@ -29,6 +29,9 @@ public sealed class FakeDialogs : IDialogService
     public Func<OpenDirectoryViewModel, Task<bool?>> OpenDirectory = _ => Task.FromResult<bool?>(null);
     public OpenDirectoryViewModel? LastOpenDirectory;
     public Task<bool?> ShowOpenDirectoryAsync(OpenDirectoryViewModel vm) { LastOpenDirectory = vm; return OpenDirectory(vm); }
+    public Func<AddVideoViewModel, Task<AddMode?>> Video = _ => Task.FromResult<AddMode?>(null);
+    public AddVideoViewModel? LastVideo;
+    public Task<AddMode?> ShowVideoAsync(AddVideoViewModel vm) { LastVideo = vm; return Video(vm); }
     public Task ShowOptionsAsync(OptionsViewModel vm) => Task.CompletedTask;
     public Task ShowSchedulerAsync(SchedulerViewModel vm) => Task.CompletedTask;
     public void ShowProgress(DownloadRowViewModel row) => ProgressShown.Add(row.Id);
@@ -83,9 +86,9 @@ public static class ViewModelTests
     {
         await using var e = Make();
         var names = e.Vm.Tree.Select(n => n.Name).ToList();
-        Assert.Equal("All Downloads|Unfinished|Finished|Queues", string.Join("|", names));
+        Assert.Equal("All Downloads|Unfinished|Finished|Torrents|Videos|Queues", string.Join("|", names));
         Assert.Equal("Compressed|Documents|Music|Programs|Video", string.Join("|", e.Vm.Tree[0].Children.Select(c => c.Name)));
-        Assert.Equal("Main queue", e.Vm.Tree[3].Children.Single().Name);
+        Assert.Equal("Main queue", e.Vm.Tree.Single(n => n.Kind == NodeKind.QueuesRoot).Children.Single().Name);
         Assert.True(e.Vm.Tree[0].IsExpanded, "All Downloads expanded");
         Assert.Equal("Speed limiter: off", e.Vm.LimiterText);
         Assert.Equal("0 items", e.Vm.StatusText);

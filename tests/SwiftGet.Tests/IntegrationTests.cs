@@ -199,6 +199,7 @@ public static class IntegrationTests
         await using var server = new AppPipeServer(new IntegrationHandler(vm, mgr, ui).HandleAsync, name);
         server.Start();
         var host = new NativeHost((m, t) => AppPipe.SendAsync(m, t, name), () => CaptureRules.From(mgr.Settings), () => false);
+        mgr.VideoTools = new Core.Engine.VideoTools(); // as on a PC without yt-dlp
 
         mgr.Settings.CaptureMinKB = 7;
         JsonObject ping, rules, answer;
@@ -224,7 +225,8 @@ public static class IntegrationTests
         Assert.True(shown >= 1, "window brought forward");
 
         var video = await host.HandleAsync(new JsonObject { ["type"] = "video", ["url"] = "https://v.org/watch" });
-        Assert.False(AppPipe.IsOk(video), "video pages not yet");
+        Assert.False(AppPipe.IsOk(video), "no yt-dlp, no video");
+        Assert.False(rules["rules"]!["videoButton"]!.GetValue<bool>(), "no video button without yt-dlp");
     }
 
     [Test]

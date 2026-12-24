@@ -29,6 +29,8 @@ public sealed record AddRequest
     /// <summary>From an earlier probe, so the list shows the size straight away; -1 = unknown.</summary>
     public long TotalBytes { get; init; } = -1;
     public AddMode Mode { get; init; } = AddMode.StartNow;
+    public DownloadKind Kind { get; init; } = DownloadKind.File;
+    public string? VideoFormat { get; init; }
 }
 
 /// <summary>
@@ -240,6 +242,8 @@ public sealed class DownloadManager : IAsyncDisposable
             ExpectedChecksum = NullIfEmpty(r.Checksum),
             TotalBytes = r.TotalBytes,
             AddedAt = _time.GetLocalNow(),
+            Kind = r.Kind,
+            VideoFormat = NullIfEmpty(r.VideoFormat),
         };
 
         lock (_gate)
@@ -616,6 +620,8 @@ public sealed class DownloadManager : IAsyncDisposable
     /// <summary>The engine for an item, by the kind of its address.</summary>
     private IDownloader CreateDownloader(DownloadItem item, DownloadOptions options, SpeedLimiter limiter)
     {
+        if (item.Kind == DownloadKind.Video)
+            return new VideoDownloader(item, VideoTools, () => MinPositive(item.SpeedLimit, Settings.GlobalLimitBytes), _time);
         IRangeSource source = Uri.TryCreate(item.Url, UriKind.Absolute, out var u) && u.Scheme is "ftp" or "ftps"
             ? new FtpSource(item, FtpOptions)
             : new HttpSource(_http, item);
@@ -625,6 +631,14 @@ public sealed class DownloadManager : IAsyncDisposable
     /// <summary>Lists the files of an open directory (web folder listing or FTP folder).</summary>
     public Task<ScanResult> ScanFolderAsync(Uri folder, ScanOptions options, IProgress<ScanProgress>? progress, CancellationToken ct)
         => new DirectoryScanner(_http, FtpOptions).ScanAsync(folder, options, progress, ct);
+
+    /// <summary>yt-dlp and ffmpeg (found next to SwiftGet.exe or on PATH).</summary>
+    public VideoTools VideoTools { get; set; } = VideoTools.Find();
+
+    public Task<VideoInfo> ProbeVideoAsync(string url, string? referrer, CancellationToken ct)
+        => VideoProbe.GetInfoAsync(VideoTools, url, referrer, ct);
+
+    private static long MinPositive(long a, long b) => a > 0 && b > 0 ? Math.Min(a, b) : Math.Max(a, b);
 
     /// <summary>FTP settings (tests accept the test server's self-signed certificate here).</summary>
     public FtpOptions FtpOptions { get; set; } = new();
