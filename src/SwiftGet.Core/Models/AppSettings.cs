@@ -21,6 +21,23 @@ public sealed class AppSettings
     public bool ShowCategoriesPane { get; set; } = true;
     public string UserAgent { get; set; } = "";
 
+    // ---- General
+    /// <summary>Closing the window keeps SwiftGet running in the notification area (tray).</summary>
+    public bool CloseToTray { get; set; } = true;
+    /// <summary>A copied link to a file of a captured type opens the Add dialog.</summary>
+    public bool MonitorClipboard { get; set; } = true;
+    public bool ShowNotifications { get; set; } = true;
+    /// <summary>The "still running in the notification area" note was shown once.</summary>
+    public bool TrayHintShown { get; set; }
+
+    // ---- Browser integration (sent to the extension as its capture rules)
+    public bool CaptureEnabled { get; set; } = true;
+    /// <summary>Extensions, separated by spaces; "r0*" matches r00, r01…</summary>
+    public string CaptureTypes { get; set; } = Integration.CaptureRules.DefaultTypes;
+    public int CaptureMinKB { get; set; }
+    /// <summary>Sites whose downloads stay in the browser, separated by spaces or commas.</summary>
+    public string CaptureExcludeSites { get; set; } = "";
+
     /// <summary>Saved list column widths, by column key.</summary>
     public Dictionary<string, double> ColumnWidths { get; set; } = new();
     public string SortColumn { get; set; } = "";

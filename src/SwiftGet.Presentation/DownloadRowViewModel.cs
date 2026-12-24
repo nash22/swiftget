@@ -38,6 +38,8 @@ public sealed class DownloadRowViewModel : ObservableObject
 
     public DownloadItem Item { get; }
     public string Id => Item.Id;
+    /// <summary>The status at the last <see cref="Refresh"/>, to notice changes such as "just failed".</summary>
+    public DownloadStatus Status { get; private set; }
 
     private string _fileName = "", _sizeText = "", _statusText = "", _timeLeft = "", _rate = "", _lastTry = "",
         _description = "", _qGlyph = "", _qColor = "", _iconGlyph = "", _iconColor = "", _tooltip = "";
@@ -72,6 +74,7 @@ public sealed class DownloadRowViewModel : ObservableObject
     {
         var it = Item;
         var status = it.Status;
+        Status = status;
         long total = it.TotalBytes, done = it.DownloadedBytes;
         double progress = it.Progress;
 

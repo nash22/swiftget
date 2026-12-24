@@ -25,14 +25,26 @@ public sealed class AddDownloadViewModel : ObservableObject
     private QueueOption _queue;
     private long _total = -1;
 
-    public AddDownloadViewModel(DownloadManager mgr, string url, string? referrer = null)
+    /// <param name="fileName">A name already known (from the browser or the command line); kept instead of the server's.</param>
+    /// <param name="directory">A folder given on the command line; kept when the category changes.</param>
+    public AddDownloadViewModel(DownloadManager mgr, string url, string? referrer = null, string? cookies = null,
+        string? fileName = null, string? directory = null, long fileSize = -1)
     {
         _mgr = mgr;
         _url = url.Trim();
-        Referrer = referrer;
-        var guess = Uri.TryCreate(_url, UriKind.Absolute, out var u) ? FileNames.FromUrl(u) ?? "download" : "download";
+        Referrer = string.IsNullOrWhiteSpace(referrer) ? null : referrer;
+        Cookies = string.IsNullOrWhiteSpace(cookies) ? null : cookies;
+        _fixedFolder = string.IsNullOrWhiteSpace(directory) ? null : directory.Trim();
+        var guess = !string.IsNullOrWhiteSpace(fileName) ? FileNames.Sanitize(fileName)
+                  : Uri.TryCreate(_url, UriKind.Absolute, out var u) ? FileNames.FromUrl(u) ?? "download" : "download";
+        _userChoseName = !string.IsNullOrWhiteSpace(fileName);
         _category = Categories.Detect(guess);
-        _saveAs = Path.Combine(mgr.Settings.FolderFor(_category), guess);
+        _saveAs = Path.Combine(_fixedFolder ?? mgr.Settings.FolderFor(_category), guess);
+        if (fileSize > 0)
+        {
+            _total = fileSize;
+            _sizeText = Format.Size(fileSize);
+        }
         CategoryNames = [Categories.General, .. Categories.All];
         Queues = mgr.Queues.Select(q => new QueueOption(q.Id, q.Name)).ToList();
         _queue = Queues.FirstOrDefault(q => q.Id == DownloadQueue.MainId) ?? Queues[0];
@@ -40,6 +52,8 @@ public sealed class AddDownloadViewModel : ObservableObject
             _duplicateText = $"This address is already in the list as \"{dup.FileName}\" ({StatusWord(dup.Status)}).";
     }
 
+    private readonly string? _fixedFolder;
+    public string? Cookies { get; }
     public string? Referrer { get; }
     public IReadOnlyList<string> CategoryNames { get; }
     public IReadOnlyList<QueueOption> Queues { get; }
@@ -56,8 +70,9 @@ public sealed class AddDownloadViewModel : ObservableObject
         set
         {
             if (!Set(ref _category, value)) return;
-            // Like the classic dialog: changing the category moves the file to that category's folder.
-            SaveAs = Path.Combine(_mgr.Settings.FolderFor(value), FileName);
+            // Like the classic dialog: changing the category moves the file to that category's folder
+            // (unless a folder was given on the command line).
+            SaveAs = Path.Combine(_fixedFolder ?? _mgr.Settings.FolderFor(value), FileName);
             Raise(nameof(RememberLabel));
         }
     }
@@ -108,7 +123,7 @@ public sealed class AddDownloadViewModel : ObservableObject
         IsProbing = true;
         try
         {
-            var p = await _mgr.ProbeAsync(Url, Referrer, null, _cts.Token);
+            var p = await _mgr.ProbeAsync(Url, Referrer, Cookies, _cts.Token);
             _total = p.TotalBytes;
             SizeText = p.TotalBytes >= 0 ? Format.Size(p.TotalBytes) : "Unknown size";
             int conns = p.Resumable ? _mgr.Settings.ConnectionsClamped : 1;
@@ -121,7 +136,7 @@ public sealed class AddDownloadViewModel : ObservableObject
                 _category = cat;
                 Raise(nameof(Category));
                 Raise(nameof(RememberLabel));
-                SaveAs = Path.Combine(_mgr.Settings.FolderFor(cat), p.FileName);
+                SaveAs = Path.Combine(_fixedFolder ?? _mgr.Settings.FolderFor(cat), p.FileName);
                 Raise(nameof(Icon));
             }
         }
@@ -161,6 +176,7 @@ public sealed class AddDownloadViewModel : ObservableObject
             Description = Description,
             QueueId = Queue.Id,
             Referrer = Referrer,
+            Cookies = Cookies,
             TotalBytes = _total,
             Mode = mode,
         });

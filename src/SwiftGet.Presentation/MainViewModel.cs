@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using SwiftGet.Core;
+using SwiftGet.Core.Integration;
 using SwiftGet.Core.Models;
 using SwiftGet.Core.Util;
 
@@ -57,8 +58,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         StopQueueCommand = new RelayCommand(() => _mgr.StopQueue(TargetQueueId), () => _mgr.GetQueue(TargetQueueId)?.Running == true);
         OpenFileCommand = new AsyncCommand(OpenFileAsync, () => _selection.Count == 1 && _selection[0].IsFinished, Err);
         OpenFolderCommand = new RelayCommand(OpenFolder, () => _selection.Count >= 1);
-        CopyUrlCommand = new RelayCommand(() => _shell.SetClipboardText(string.Join(Environment.NewLine, _selection.Select(r => r.Item.Url))),
-            () => _selection.Count > 0);
+        CopyUrlCommand = new RelayCommand(() =>
+        {
+            var text = string.Join(Environment.NewLine, _selection.Select(r => r.Item.Url));
+            _ownClipboardText = text.Trim();
+            _shell.SetClipboardText(text);
+        }, () => _selection.Count > 0);
         RedownloadCommand = new AsyncCommand(RedownloadAsync, () => _selection.Count > 0, Err);
         ShowProgressCommand = new RelayCommand(() => { if (_selection.Count == 1) _dialogs.ShowProgress(_selection[0]); },
             () => _selection.Count == 1);
@@ -74,7 +79,128 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _mgr.QueuesChanged += OnQueuesChanged;
         _mgr.Ticked += OnTicked;
         _mgr.DownloadCompleted += OnDownloadCompleted;
+        _mgr.QueueFinished += OnQueueFinished;
+        _mgr.DownloadFailed += OnDownloadFailed;
         UpdateStatus();
+    }
+
+    // ------------------------------------------------------------------ window, tray, notifications
+
+    /// <summary>Toasts; set by the app (none in tests unless a test sets one).</summary>
+    public INotificationService? Notifications { get; set; }
+
+    /// <summary>The window should come to the front (a link arrived from the browser, the clipboard or a second launch).</summary>
+    public event Action? ShowRequested;
+    public void RequestShow() => ShowRequested?.Invoke();
+
+    /// <summary>The app asks to quit (tray menu Exit, File > Exit).</summary>
+    public event Action? ExitRequested;
+    public void RequestExit() => ExitRequested?.Invoke();
+
+    private string _trayText = "SwiftGet";
+    /// <summary>Tooltip of the notification-area icon.</summary>
+    public string TrayText { get => _trayText; private set => Set(ref _trayText, value); }
+
+    /// <summary>Where the browser extension is shipped and whether the browsers know the native host (set by the app).</summary>
+    public string ExtensionFolder { get; set; } = "";
+    public string BrowserStatus { get; set; } = "";
+
+    public bool CloseToTray => _mgr.Settings.CloseToTray;
+
+    /// <summary>True the first time the window is closed to the tray, so the app can say SwiftGet keeps running.</summary>
+    public bool TakeTrayHint()
+    {
+        if (_mgr.Settings.TrayHintShown) return false;
+        _mgr.Settings.TrayHintShown = true;
+        try { _mgr.SaveSettings(); } catch (IOException) { }
+        return true;
+    }
+
+    private void Notify(string title, string text, string? path = null)
+    {
+        if (_mgr.Settings.ShowNotifications) Notifications?.Show(title, text, path);
+    }
+
+    private void OnQueueFinished(DownloadQueue queue) => _ui.Post(() =>
+    {
+        int done = _rows.Values.Count(r => r.Item.QueueId == queue.Id && r.IsFinished);
+        Notify("Queue finished", $"\"{queue.Name}\" has no more files to download ({done} finished).");
+    });
+
+    private void OnDownloadFailed(DownloadItem item) => _ui.Post(() =>
+    {
+        var name = string.IsNullOrEmpty(item.FileName) ? item.Url : item.FileName;
+        Notify("Download failed", $"{name}\n{item.Error}");
+    });
+
+    // ------------------------------------------------------------------ links from outside
+
+    private string? _ownClipboardText, _lastClipboardText;
+
+    /// <summary>
+    /// The clipboard changed (the app calls this). A copied link to a file of a captured type
+    /// opens the Download File Info dialog, like the classic clipboard monitoring.
+    /// </summary>
+    public void OnClipboardText(string? text)
+    {
+        var t = text?.Trim();
+        if (string.IsNullOrEmpty(t) || !_mgr.Settings.MonitorClipboard) return;
+        if (t == _ownClipboardText || t == _lastClipboardText) return;
+        _lastClipboardText = t;
+        // The file types are the browser capture types; clipboard monitoring has its own on/off switch.
+        var rules = CaptureRules.From(_mgr.Settings) with { Enabled = true };
+        if (!rules.MatchesLink(t) || _mgr.FindByUrl(t) is not null) return;
+        RequestShow();
+        _ = AddAsync(t, null);
+    }
+
+    /// <summary>A download caught by the browser extension (or "Download with SwiftGet").</summary>
+    public async Task AddFromBrowserAsync(string url, string? referrer, string? cookies, string? fileName, long fileSize, bool silent)
+    {
+        if (silent)
+        {
+            var item = _mgr.Add(new AddRequest
+            {
+                Url = url, Referrer = referrer, Cookies = cookies, FileName = fileName, TotalBytes = fileSize > 0 ? fileSize : -1,
+            });
+            EnsureRow(item);
+            return;
+        }
+        RequestShow();
+        await AddAsync(url, referrer, cookies, fileName, null, fileSize);
+    }
+
+    /// <summary>A command line: from this launch, or forwarded by a second SwiftGet.exe.</summary>
+    public async Task RunCommandAsync(LaunchCommand cmd)
+    {
+        if (cmd.Problems.Count > 0)
+        {
+            RequestShow();
+            await _dialogs.ShowMessageAsync("Command line", string.Join("\n", cmd.Problems));
+        }
+        foreach (var add in cmd.Adds)
+        {
+            if (cmd.Silent || cmd.Later)
+            {
+                try
+                {
+                    var item = _mgr.Add(new AddRequest
+                    {
+                        Url = add.Url, Directory = add.Directory, FileName = add.FileName,
+                        Mode = cmd.Later ? AddMode.Later : AddMode.StartNow,
+                    });
+                    EnsureRow(item);
+                }
+                catch (ArgumentException e) { Notify("Could not add", $"{add.Url}: {e.Message}"); }
+            }
+            else
+            {
+                RequestShow();
+                await AddAsync(add.Url, null, null, add.FileName, add.Directory);
+            }
+        }
+        if (cmd.StartQueue) _mgr.StartQueue(DownloadQueue.MainId);
+        if (!cmd.Minimized && !cmd.HasWork && cmd.Problems.Count == 0) RequestShow();
     }
 
     public DownloadManager Manager => _mgr;
@@ -314,8 +440,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var row = EnsureRow(item);
         if (item.OpenWhenDone) _shell.OpenFile(item.FullPath);
         if (item.OpenFolderWhenDone) _shell.ShowInFolder(item.FullPath);
-        // Like the classic app: the "Download complete" window for files started by hand, not for queues.
+        // Like the classic app: the "Download complete" window for files started by hand, not for queues;
+        // otherwise a notification.
         if (startedByHand && _mgr.Settings.ShowCompleteDialog && !item.OpenWhenDone) _dialogs.ShowProgress(row);
+        else Notify("Download complete", item.FileName, item.FullPath);
     });
 
     private void UpdateStatus()
@@ -332,6 +460,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (Rows.Count != total) parts.Add($"{Rows.Count} shown");
         StatusText = string.Join(" · ", parts);
         SpeedText = _mgr.TotalSpeed > 0 ? "\u2193 " + Format.Rate(_mgr.TotalSpeed) : "";
+        TrayText = active > 0 ? $"SwiftGet · {active} downloading" + (SpeedText.Length > 0 ? " · " + Format.Rate(_mgr.TotalSpeed) : "")
+                 : queued > 0 ? $"SwiftGet · {queued} waiting" : "SwiftGet";
         var s = _mgr.Settings;
         LimiterText = s.SpeedLimiterEnabled ? $"Speed limiter: {s.SpeedLimitKBps} KB/sec" : "Speed limiter: off";
     }
@@ -369,14 +499,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Shows "Download File Info" for an address (also used by the browser integration later).</summary>
-    public async Task AddAsync(string url, string? referrer)
+    public async Task AddAsync(string url, string? referrer, string? cookies = null, string? fileName = null,
+        string? directory = null, long fileSize = -1)
     {
         if (!LooksLikeUrl(url))
         {
             await _dialogs.ShowMessageAsync("Add URL", "That is not a valid http or https address.");
             return;
         }
-        var vm = new AddDownloadViewModel(_mgr, url, referrer);
+        var vm = new AddDownloadViewModel(_mgr, url, referrer, cookies, fileName, directory, fileSize);
         var probe = vm.ProbeAsync();
         var mode = await _dialogs.ShowFileInfoAsync(vm);
         vm.CancelProbe();
@@ -431,7 +562,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private async Task OptionsAsync()
     {
-        var vm = new OptionsViewModel(_mgr);
+        var vm = new OptionsViewModel(_mgr) { ExtensionFolder = ExtensionFolder, BrowserStatus = BrowserStatus };
         await _dialogs.ShowOptionsAsync(vm);
         if (vm.Saved) UpdateStatus();
     }
@@ -466,5 +597,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _mgr.QueuesChanged -= OnQueuesChanged;
         _mgr.Ticked -= OnTicked;
         _mgr.DownloadCompleted -= OnDownloadCompleted;
+        _mgr.QueueFinished -= OnQueueFinished;
+        _mgr.DownloadFailed -= OnDownloadFailed;
     }
 }

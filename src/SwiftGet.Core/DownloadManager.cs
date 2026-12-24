@@ -105,6 +105,8 @@ public sealed class DownloadManager : IAsyncDisposable
     /// <summary>A download finished. The flag says whether it was started by hand (not by a queue).</summary>
     public event Action<DownloadItem, bool>? DownloadCompleted;
     public event Action<DownloadQueue>? QueueFinished;
+    /// <summary>A download stopped with an error that is not retried.</summary>
+    public event Action<DownloadItem>? DownloadFailed;
     /// <summary>Once a second, after the speeds are updated.</summary>
     public event Action? Ticked;
 
@@ -162,7 +164,15 @@ public sealed class DownloadManager : IAsyncDisposable
         _timer ??= _time.CreateTimer(_ => Tick(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
     }
 
+    private readonly object _saveLock = new();
+
+    /// <summary>Writes downloads.json. Saves from different threads (timer, finished downloads) wait for each other.</summary>
     public void Save()
+    {
+        lock (_saveLock) SaveLocked();
+    }
+
+    private void SaveLocked()
     {
         DownloadList list;
         lock (_gate)
@@ -254,6 +264,27 @@ public sealed class DownloadManager : IAsyncDisposable
     }
 
     private static string? NullIfEmpty(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+
+    /// <summary>
+    /// Chooses a free name for <paramref name="item"/> and sets it while holding the list lock, so downloads that
+    /// start together cannot pick the same name. A name is taken by a file on disk, its .sgpart, or another download.
+    /// </summary>
+    private string ReserveName(DownloadItem item, string wanted)
+    {
+        lock (_gate)
+        {
+            var name = FileNames.Unique(item.Directory, FileNames.Sanitize(wanted),
+                p => !IsOwnPath(item, p) && (File.Exists(p) || File.Exists(p + ".sgpart") || PathTakenLocked(p, item)));
+            lock (item.SyncRoot) item.FileName = name;
+            _dirty = true;
+            return name;
+        }
+    }
+
+    /// <summary>The item's own unfinished file does not make its own name taken (only matters before the rename).</summary>
+    private static bool IsOwnPath(DownloadItem item, string path)
+        => !string.IsNullOrEmpty(item.FileName) && string.Equals(item.FullPath, path, StringComparison.OrdinalIgnoreCase)
+           && !File.Exists(path) && File.Exists(path + ".sgpart");
 
     private bool PathTakenLocked(string path, DownloadItem? except)
     {
@@ -568,8 +599,7 @@ public sealed class DownloadManager : IAsyncDisposable
             ReadTimeout = BaseOptions.ReadTimeout,
             ConnectionRetryDelay = BaseOptions.ConnectionRetryDelay,
         };
-        var dl = new HttpDownloader(_http, item, options, [_global, limiter],
-            p => { lock (_gate) return PathTakenLocked(p, item); }, _time);
+        var dl = new HttpDownloader(_http, item, options, [_global, limiter], ReserveName, _time);
         dl.StatusChanged += i => ItemChanged?.Invoke(i);
         long bytes;
         lock (item.SyncRoot) bytes = item.DownloadedBytes;
@@ -598,7 +628,7 @@ public sealed class DownloadManager : IAsyncDisposable
             error = e;
         }
 
-        bool completed = false, byHand = false;
+        bool completed = false, byHand = false, failed = false;
         lock (_gate)
         {
             _running.Remove(item.Id);
@@ -626,6 +656,7 @@ public sealed class DownloadManager : IAsyncDisposable
                     item.Status = DownloadStatus.Error;
                     item.NextRetryAt = null;
                     item.StartRequested = false;
+                    failed = true;
                 }
             }
             else
@@ -638,6 +669,7 @@ public sealed class DownloadManager : IAsyncDisposable
         }
         ItemChanged?.Invoke(item);
         if (completed) DownloadCompleted?.Invoke(item, byHand);
+        if (failed) DownloadFailed?.Invoke(item);
         Pump();
         CheckQueuesFinished();
         if (completed || error is not null) TrySave();

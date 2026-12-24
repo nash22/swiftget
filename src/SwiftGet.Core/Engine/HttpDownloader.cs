@@ -36,21 +36,24 @@ public sealed class HttpDownloader
     private readonly DownloadItem _item;
     private readonly DownloadOptions _opt;
     private readonly SpeedLimiter[] _limiters;
-    private readonly Func<string, bool> _pathTaken;
+    private readonly Func<DownloadItem, string, string> _reserveName;
     private readonly TimeProvider _time;
     private SafeFileHandle? _file;
     private Exception? _fatal;
     private CancellationTokenSource? _linked;
 
-    /// <param name="pathTaken">Whether another download in the list already uses a path (this one excluded).</param>
+    /// <param name="reserveName">
+    /// Picks a free name for the item (given the wanted one), sets it on the item and returns it, in one step,
+    /// so two downloads started together never pick the same name. The manager does this under its lock.
+    /// </param>
     public HttpDownloader(HttpClient client, DownloadItem item, DownloadOptions options,
-        IEnumerable<SpeedLimiter> limiters, Func<string, bool>? pathTaken = null, TimeProvider? time = null)
+        IEnumerable<SpeedLimiter> limiters, Func<DownloadItem, string, string>? reserveName = null, TimeProvider? time = null)
     {
         _client = client;
         _item = item;
         _opt = options;
         _limiters = limiters.ToArray();
-        _pathTaken = pathTaken ?? (_ => false);
+        _reserveName = reserveName ?? ReserveAlone;
         _time = time ?? TimeProvider.System;
     }
 
@@ -141,12 +144,7 @@ public sealed class HttpDownloader
         var item = _item;
         // Lock order is always "manager, then item": asking the manager whether a name is taken
         // must therefore happen before taking the item's lock, never inside it.
-        if (string.IsNullOrWhiteSpace(item.FileName))
-        {
-            var name = FileNames.Unique(item.Directory, probe.FileName,
-                p => File.Exists(p) || File.Exists(p + ".sgpart") || _pathTaken(p));
-            lock (item.SyncRoot) item.FileName = name;
-        }
+        if (string.IsNullOrWhiteSpace(item.FileName)) _reserveName(item, probe.FileName);
         lock (item.SyncRoot)
         {
             bool resumable = probe.Resumable && probe.TotalBytes > 0;
@@ -214,11 +212,8 @@ public sealed class HttpDownloader
     private void Finish(string part)
     {
         var item = _item;
-        if (File.Exists(item.FullPath))
-        {
-            var name = FileNames.Unique(item.Directory, item.FileName, p => File.Exists(p) || _pathTaken(p));
-            lock (item.SyncRoot) item.FileName = name;
-        }
+        // A file of that name appeared on disk meanwhile: never overwrite it.
+        if (File.Exists(item.FullPath)) _reserveName(item, item.FileName);
         try
         {
             AtomicFile.Retry(() => File.Move(part, _item.FullPath));
@@ -236,6 +231,14 @@ public sealed class HttpDownloader
             item.NextRetryAt = null;
         }
         SetStatus(DownloadStatus.Complete);
+    }
+
+    /// <summary>Without a manager: only the disk decides which names are free.</summary>
+    private static string ReserveAlone(DownloadItem item, string wanted)
+    {
+        var name = FileNames.Unique(item.Directory, wanted, p => File.Exists(p) || File.Exists(p + ".sgpart"));
+        lock (item.SyncRoot) item.FileName = name;
+        return name;
     }
 
     private void SetStatus(DownloadStatus s)

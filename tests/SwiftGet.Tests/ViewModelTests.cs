@@ -316,7 +316,17 @@ public static class ViewModelTests
         using var stop = new CancellationTokenSource();
         var hammer = Task.Run(() => { while (!stop.IsCancellationRequested) e.Mgr.Tick(); });
         var items = Enumerable.Range(0, 40).Select(i => e.Mgr.Add(new AddRequest { Url = srv.Url($"/file/same.dat?size={5000 + i}") })).ToList();
-        await e.Until(() => items.All(i => i.IsFinished), "all 40 complete", 40);
+        try
+        {
+            await e.Until(() => items.All(i => i.IsFinished), "all 40 complete", 40);
+        }
+        catch (AssertException)
+        {
+            var summary = string.Join(", ", items.GroupBy(i => i.Status).Select(g => $"{g.Key}: {g.Count()}"));
+            var stuck = items.Where(i => !i.IsFinished).Take(3)
+                .Select(i => $"{i.FileName} {i.Status} {i.DownloadedBytes}/{i.TotalBytes} err={i.Error} segs={string.Join(";", i.SnapshotSegments().Select(g => $"{g.Start}-{g.End}@{g.Position} {g.State}"))}");
+            throw new AssertException($"not all complete ({summary}); running={e.Mgr.RunningCount}; " + string.Join(" | ", stuck));
+        }
         stop.Cancel();
         await hammer;
         Assert.Equal(40, items.Select(i => i.FullPath).Distinct().Count(), "40 different file names");

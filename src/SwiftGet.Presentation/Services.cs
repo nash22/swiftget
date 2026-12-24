@@ -39,3 +39,9 @@ public interface IShellService
     Task<string?> GetClipboardTextAsync();
     void SetClipboardText(string text);
 }
+
+/// <summary>Windows notifications (toasts). The text is plain; <c>path</c> adds "Open" and "Open folder" buttons.</summary>
+public interface INotificationService
+{
+    void Show(string title, string text, string? path = null);
+}

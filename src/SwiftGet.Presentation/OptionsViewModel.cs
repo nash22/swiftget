@@ -16,7 +16,9 @@ public sealed class OptionsViewModel : ObservableObject
 {
     private readonly DownloadManager _mgr;
     private double _connections, _maxConcurrent, _maxRetries, _limitKBps;
-    private bool _limiterOn, _showProgress, _showComplete;
+    private bool _limiterOn, _showProgress, _showComplete, _closeToTray, _clipboard, _notifications, _capture;
+    private string _captureTypes, _excludeSites;
+    private double _minKB;
     private string _root, _userAgent;
 
     public OptionsViewModel(DownloadManager mgr)
@@ -32,6 +34,13 @@ public sealed class OptionsViewModel : ObservableObject
         _showComplete = s.ShowCompleteDialog;
         _root = s.DownloadRoot;
         _userAgent = s.UserAgent;
+        _closeToTray = s.CloseToTray;
+        _clipboard = s.MonitorClipboard;
+        _notifications = s.ShowNotifications;
+        _capture = s.CaptureEnabled;
+        _captureTypes = s.CaptureTypes;
+        _excludeSites = s.CaptureExcludeSites;
+        _minKB = s.CaptureMinKB;
         foreach (var c in Categories.All.Prepend(Categories.General))
             Folders.Add(new CategoryFolderViewModel(c, s.CategoryFolders.TryGetValue(c, out var f) ? f : ""));
     }
@@ -47,6 +56,23 @@ public sealed class OptionsViewModel : ObservableObject
     public string UserAgent { get => _userAgent; set => Set(ref _userAgent, value); }
     /// <summary>Per-category folders; empty = "Download root\Category".</summary>
     public ObservableCollection<CategoryFolderViewModel> Folders { get; } = new();
+
+    // ---- General
+    public bool CloseToTray { get => _closeToTray; set => Set(ref _closeToTray, value); }
+    public bool MonitorClipboard { get => _clipboard; set => Set(ref _clipboard, value); }
+    public bool ShowNotifications { get => _notifications; set => Set(ref _notifications, value); }
+
+    // ---- Browser integration
+    public bool CaptureEnabled { get => _capture; set => Set(ref _capture, value); }
+    /// <summary>File types SwiftGet takes over from the browser and the clipboard, separated by spaces.</summary>
+    public string CaptureTypes { get => _captureTypes; set => Set(ref _captureTypes, value); }
+    public string CaptureExcludeSites { get => _excludeSites; set => Set(ref _excludeSites, value); }
+    public double CaptureMinKB { get => _minKB; set => Set(ref _minKB, Clamp(value, 0, 10_000_000)); }
+    public void ResetCaptureTypes() => CaptureTypes = Core.Integration.CaptureRules.DefaultTypes;
+
+    /// <summary>Shown in the Browser section: where the extension is and whether the browsers can find SwiftGet.</summary>
+    public string ExtensionFolder { get; init; } = "";
+    public string BrowserStatus { get; init; } = "";
 
     public bool Saved { get; private set; }
 
@@ -64,6 +90,14 @@ public sealed class OptionsViewModel : ObservableObject
         s.ShowCompleteDialog = ShowCompleteDialog;
         if (!string.IsNullOrWhiteSpace(DownloadRoot)) s.DownloadRoot = DownloadRoot.Trim();
         s.UserAgent = UserAgent.Trim();
+        s.CloseToTray = CloseToTray;
+        s.MonitorClipboard = MonitorClipboard;
+        s.ShowNotifications = ShowNotifications;
+        s.CaptureEnabled = CaptureEnabled;
+        var types = Core.Integration.CaptureRules.SplitTypes(CaptureTypes);
+        s.CaptureTypes = types.Count > 0 ? string.Join(' ', types) : Core.Integration.CaptureRules.DefaultTypes;
+        s.CaptureExcludeSites = CaptureExcludeSites.Trim();
+        s.CaptureMinKB = (int)CaptureMinKB;
         foreach (var f in Folders)
         {
             if (string.IsNullOrWhiteSpace(f.Folder)) s.CategoryFolders.Remove(f.Category);
