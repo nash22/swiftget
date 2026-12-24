@@ -158,6 +158,13 @@ For Claude Desktop, add to `claude_desktop_config.json`:
   Light or Dark. The dark theme covers the main window, dialogs, the progress window and its title bars; it applies
   the next time SwiftGet starts.
 
+## Make the installer (one step, on Windows)
+
+Double-click **`Build installer.cmd`** (or run `.\Build-Installer.ps1` in PowerShell). It installs the .NET 10 SDK and
+NSIS with winget if they are missing (it asks first), downloads yt-dlp and ffmpeg, builds SwiftGet.exe and
+swiftget-cli.exe, and writes `dist\SwiftGet-3.0.0-x64-setup.exe` and `dist\SwiftGet-3.0.0-x64-portable.zip`.
+Visual Studio is not needed. Options: `-Arch arm64`, `-Test` (run the tests first), `-NoVideoTools`.
+
 ## Build
 
 Requirements: Windows 10 1809 or later, the [.NET 10 SDK](https://dotnet.microsoft.com/download), and Visual Studio 2022/2026 with

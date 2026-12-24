@@ -5,3 +5,5 @@ obj/
 artifacts/
 tools-bin/
 __pycache__/
+dist/
+out/
