@@ -102,7 +102,7 @@ jobs:
           if (-not (Get-Command makensis -ErrorAction SilentlyContinue) -and -not (Test-Path 'C:\Program Files (x86)\NSIS\makensis.exe')) {
             choco install nsis -y --no-progress
           }
-          python tools/build_installer.py --stage out/SwiftGet --version 3.1.1 --arch $arch --out "dist/SwiftGet-3.0.0-$arch-setup.exe"
+          python tools/build_installer.py --stage out/SwiftGet --version 3.1.1 --arch $arch --out "dist/SwiftGet-3.1.1-$arch-setup.exe"
           New-Item -ItemType File -Force out/SwiftGet/portable | Out-Null
           Compress-Archive -Path out/SwiftGet/* -DestinationPath "dist/SwiftGet-3.1.1-$arch-portable.zip"
           Remove-Item out/SwiftGet/portable
