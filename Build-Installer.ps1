@@ -199,8 +199,10 @@ Step 'Making the portable zip'
 $zipPath = Join-Path $dist "SwiftGet-$Version-$Arch-portable.zip"
 if (Test-Path $zipPath) { Remove-Item $zipPath }
 New-Item -ItemType File -Force (Join-Path $stage 'portable') | Out-Null
+$helpers = @(Get-ChildItem (Join-Path $root 'tools\portable') -File | ForEach-Object { Copy-Item $_.FullName $stage -PassThru })
 Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zipPath
 Remove-Item (Join-Path $stage 'portable')
+$helpers | Remove-Item
 
 Write-Host ''
 Write-Host 'Done:' -ForegroundColor Green
