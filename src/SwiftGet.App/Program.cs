@@ -43,6 +43,14 @@ public static partial class Program
         // Held while the app runs, so the installer can tell that SwiftGet is open (same name as SwiftGet 2).
         _running = new Mutex(false, "SwiftGetRunning");
 
+        if (!File.Exists(Path.Combine(AppContext.BaseDirectory, "SwiftGet.pri"))
+            && !File.Exists(Path.Combine(AppContext.BaseDirectory, "resources.pri")))
+        {
+            CrashLog.Fatal(new FileNotFoundException("SwiftGet.pri (the compiled windows) is missing from "
+                + AppContext.BaseDirectory + ". This build is incomplete; please build SwiftGet again."), "checking its files");
+            return 1;
+        }
+
         try
         {
             Application.Start(p =>

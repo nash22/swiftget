@@ -1,4 +1,3 @@
-using System.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Markup;
 
@@ -39,28 +38,29 @@ internal static class XamlDiagnostics
     }
 
     /// <summary>Runs every check; returns the failures (empty when all load).</summary>
-    public static List<string> Run(StringBuilder log)
+    public static List<string> Run(Action<string> log)
     {
         var failed = new List<string>();
         foreach (var (name, xaml) in Checks())
         {
+            log("check " + name); // the last one in the log is the culprit if WinUI crashes the process
             try
             {
                 var o = XamlReader.Load(xaml);
                 // Styles and theme brushes are applied when the element is measured.
                 if (o is UIElement e) e.Measure(new Windows.Foundation.Size(100, 100));
-                log.AppendLine("ok    " + name);
+                log("ok    " + name);
             }
             catch (Exception ex)
             {
                 failed.Add($"{name}: {ex.Message.Trim()}");
-                log.AppendLine($"FAIL  {name}: {ex}");
+                log($"FAIL  {name}: {ex}");
             }
         }
         foreach (var key in new[] { "ToolbarButtonStyle", "ClassicRowStyle", "CellTextStyle" })
         {
             bool found = Application.Current.Resources.TryGetValue(key, out _);
-            log.AppendLine($"{(found ? "ok  " : "FAIL")}  resource {key} {(found ? "found" : "NOT FOUND")}");
+            log($"{(found ? "ok  " : "FAIL")}  resource {key} {(found ? "found" : "NOT FOUND")}");
             if (!found) failed.Add($"resource {key} not found");
         }
         return failed;

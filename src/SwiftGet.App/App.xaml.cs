@@ -69,12 +69,17 @@ public partial class App : Application
         }
         catch (Microsoft.UI.Xaml.Markup.XamlParseException e)
         {
-            // Find out which part of the window does not load, and put that in the log and the message.
-            var report = new System.Text.StringBuilder("XAML check after the main window failed to load:\n");
+            // The troubleshooters ask for a check of the window's parts. It can crash inside WinUI, so the error itself
+            // is logged first, and the check logs each part before trying it.
+            if (Environment.GetEnvironmentVariable("SWIFTGET_DIAGNOSE") != "1")
+            {
+                CrashLog.Fatal(e, "opening the main window");
+                return;
+            }
+            CrashLog.Write(e);
             List<string> failed;
-            try { failed = XamlDiagnostics.Run(report); }
-            catch (Exception d) { failed = ["the check itself failed: " + d.Message]; report.AppendLine(d.ToString()); }
-            CrashLog.WriteText(report.ToString());
+            try { failed = XamlDiagnostics.Run(CrashLog.WriteText); }
+            catch (Exception d) { failed = ["the check itself failed: " + d.Message]; CrashLog.Write(d); }
             var summary = failed.Count == 0
                 ? "Every part checked loads on its own."
                 : "These parts fail:\n- " + string.Join("\n- ", failed.Take(6));

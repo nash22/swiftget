@@ -38,7 +38,12 @@ Say ''
 Say '== Files the window needs'
 $files = Get-ChildItem $dir -File -ErrorAction SilentlyContinue
 Say "  $($files.Count) files in the folder"
-foreach ($pattern in '*.pri', '*.xbf', 'Microsoft.WindowsAppRuntime*.dll', 'Microsoft.ui.xaml.dll', 'Microsoft.UI.Xaml.Controls.dll', 'SwiftGet*.dll', 'swiftget-cli.exe') {
+if ((Test-Path (Join-Path $dir 'SwiftGet.pri')) -or (Test-Path (Join-Path $dir 'resources.pri'))) {
+    Say '  OK: SwiftGet''s compiled windows (SwiftGet.pri or resources.pri) are here'
+} else {
+    Say '  MISSING: SwiftGet.pri or resources.pri. This build is incomplete and cannot open its window.'
+}
+foreach ($pattern in '*.pri', 'Microsoft.WindowsAppRuntime*.dll', 'Microsoft.ui.xaml.dll', 'Microsoft.UI.Xaml.Controls.dll', 'SwiftGet*.dll', 'swiftget-cli.exe') {
     $found = @(Get-ChildItem $dir -Recurse -File -Filter $pattern -ErrorAction SilentlyContinue)
     if ($found.Count -eq 0) { Say "  MISSING  $pattern" }
     foreach ($f in $found | Select-Object -First 6) {
@@ -62,6 +67,7 @@ $logs = @((Join-Path $dir 'data\errors.log'), "$env:LOCALAPPDATA\SwiftGet\errors
 $sizes = @{}
 foreach ($l in $logs) { $sizes[$l] = if (Test-Path $l) { (Get-Item $l).Length } else { 0 } }
 $started = Get-Date
+$env:SWIFTGET_DIAGNOSE = '1'
 try {
     $p = Start-Process $exe -WorkingDirectory $dir -PassThru
 } catch {

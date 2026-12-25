@@ -18,6 +18,8 @@
     <WindowsPackageType>None</WindowsPackageType>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <SelfContained>true</SelfContained>
+    <!-- Needed for "dotnet publish" to handle the app's own .pri (the compiled windows) without Visual Studio. -->
+    <EnableMsixTooling>true</EnableMsixTooling>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- Program.cs has its own Main, for the single-instance check before any window opens. -->
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
@@ -33,6 +35,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Remove="Assets\**" />
     <Content Include="Assets\**" CopyToOutputDirectory="PreserveNewest" />
     <!-- The browser extension ships next to SwiftGet.exe, to load from the browser's Extensions page. -->
     <Content Include="..\..\extension\chromium\**" Link="Extension\Chromium\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
@@ -40,4 +43,19 @@
     <!-- yt-dlp.exe and ffmpeg.exe for video pages; the build workflow downloads them into tools-bin. -->
     <Content Include="..\..\tools-bin\*.exe" Link="Tools\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\tools-bin')" />
   </ItemGroup>
+
+  <!--
+    The compiled XAML is in SwiftGet.pri or resources.pri (and .xbf files, when they are not embedded in it). Without it
+    SwiftGet.exe starts and fails with "XAML parsing failed". Copy it from the build output in case publish left it out,
+    and fail the build when it is not there.
+  -->
+  <Target Name="PublishCompiledXaml" AfterTargets="Publish">
+    <ItemGroup>
+      <_CompiledXaml Include="$(OutDir)**\*.pri;$(OutDir)**\*.xbf" Exclude="$(OutDir)publish\**" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_CompiledXaml)" DestinationFiles="@(_CompiledXaml->'$(PublishDir)%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+    <Error Condition="!Exists('$(PublishDir)$(AssemblyName).pri') And !Exists('$(PublishDir)resources.pri')"
+           Text="The compiled windows ($(AssemblyName).pri or resources.pri) are missing from $(PublishDir); SwiftGet would not start." />
+  </Target>
 </Project>

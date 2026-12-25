@@ -140,6 +140,10 @@ foreach ($f in 'SwiftGet.exe', 'swiftget-cli.exe', 'Assets\SwiftGet.ico') {
     if (-not (Test-Path (Join-Path $stage $f))) { Fail "$f is missing from the build output." }
 }
 
+if (-not (Test-Path "$stage\SwiftGet.pri") -and -not (Test-Path "$stage\resources.pri")) {
+    Fail 'SwiftGet.pri (the compiled windows) is missing from the build output, so SwiftGet would not start.'
+}
+
 # ------------------------------------------------------------------ installer
 Step 'Making the installer'
 # File lists: the uninstaller removes exactly the files that were installed (the folder may hold other files).

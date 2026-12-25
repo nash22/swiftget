@@ -22,12 +22,13 @@ Say "Windows: $([Environment]::OSVersion.VersionString), $env:PROCESSOR_ARCHITEC
 Say ''
 
 # ---- 1. build if needed
-if (-not (Test-Path $exe)) {
-    Say "== Building the app (out\SwiftGet-$Arch is missing)"
+$stage = Split-Path $exe
+if (-not (Test-Path $exe) -or (-not (Test-Path "$stage\SwiftGet.pri") -and -not (Test-Path "$stage\resources.pri"))) {
+    Say "== Building the app (out\SwiftGet-$Arch is missing or incomplete)"
     $platform = if ($Arch -eq 'arm64') { 'ARM64' } else { 'x64' }
     $build = dotnet publish src\SwiftGet.App\SwiftGet.App.csproj -c Release -r "win-$Arch" -p:Platform=$platform -o "out\SwiftGet-$Arch" 2>&1
     $build | Where-Object { $_ -match 'error|warning WMC|WMC\d' } | ForEach-Object { Say "  $_" }
-    if (-not (Test-Path $exe)) {
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $exe)) {
         Say 'The build failed. Its last lines:'
         $build | Select-Object -Last 25 | ForEach-Object { Say "  $_" }
         $lines | Set-Content $report -Encoding UTF8
@@ -53,6 +54,7 @@ $logs = @("$env:LOCALAPPDATA\SwiftGet\errors.log", (Join-Path (Split-Path $exe) 
 $sizes = @{}
 foreach ($l in $logs) { $sizes[$l] = if (Test-Path $l) { (Get-Item $l).Length } else { 0 } }
 $started = Get-Date
+$env:SWIFTGET_DIAGNOSE = '1'
 $p = Start-Process $exe -PassThru
 Start-Sleep 20
 $p.Refresh()
