@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<controls:DialogPage
+    x:Class="SwiftGet.App.Dialogs.PropertiesDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:SwiftGet.App.Controls"
+    Title="Properties"
+    PrimaryButtonText="OK"
+    CloseButtonText="Cancel"
+    DefaultButton="Primary"
+    IsPrimaryButtonEnabled="{x:Bind Vm.CanSave, Mode=OneWay}">
+    <Grid Width="620" RowSpacing="8" ColumnSpacing="10">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="96" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="10" Margin="0,0,0,4">
+            <FontIcon Glyph="{x:Bind Vm.IconGlyph}" FontSize="22" Foreground="{x:Bind controls:UiBrushes.Icon(Vm.IconColor)}" />
+            <TextBlock Text="{x:Bind Vm.Name}" FontWeight="SemiBold" VerticalAlignment="Center" MaxWidth="570" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+
+        <TextBlock Grid.Row="1" Text="Status" Style="{StaticResource FieldLabelStyle}" />
+        <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{x:Bind Vm.StatusText}" Style="{StaticResource FieldValueStyle}" />
+        <TextBlock Grid.Row="2" Text="Size" Style="{StaticResource FieldLabelStyle}" />
+        <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Text="{x:Bind Vm.SizeText}" Style="{StaticResource FieldValueStyle}" />
+        <TextBlock Grid.Row="3" Text="Downloaded" Style="{StaticResource FieldLabelStyle}" />
+        <TextBlock Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Text="{x:Bind Vm.DownloadedText}" Style="{StaticResource FieldValueStyle}" />
+        <TextBlock Grid.Row="4" Text="Added" Style="{StaticResource FieldLabelStyle}" />
+        <TextBlock Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" Text="{x:Bind Vm.AddedText}" Style="{StaticResource FieldValueStyle}" />
+        <TextBlock Grid.Row="5" Text="Can resume" Style="{StaticResource FieldLabelStyle}" />
+        <TextBlock Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2" Text="{x:Bind Vm.ResumeText}" Style="{StaticResource FieldValueStyle}" />
+
+        <TextBlock Grid.Row="6" Text="Address" Style="{StaticResource FieldLabelStyle}" />
+        <TextBox Grid.Row="6" Grid.Column="1" Grid.ColumnSpan="2" IsSpellCheckEnabled="False" IsReadOnly="{x:Bind Vm.ReadOnlyAddress}"
+                 Text="{x:Bind Vm.Url, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                 ToolTipService.ToolTip="Paste a fresh link here when the old one has expired; what is downloaded so far is kept" />
+        <TextBlock Grid.Row="7" Text="Web page" Style="{StaticResource FieldLabelStyle}" />
+        <TextBox Grid.Row="7" Grid.Column="1" Grid.ColumnSpan="2" IsSpellCheckEnabled="False" IsReadOnly="{x:Bind Vm.ReadOnlyAddress}"
+                 Text="{x:Bind Vm.Referrer, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+        <TextBlock Grid.Row="8" Text="Save As" Style="{StaticResource FieldLabelStyle}" />
+        <TextBox Grid.Row="8" Grid.Column="1" IsSpellCheckEnabled="False" IsReadOnly="{x:Bind Vm.ReadOnlyPath}"
+                 Text="{x:Bind Vm.SaveAs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+        <Button Grid.Row="8" Grid.Column="2" Content="..." MinWidth="36" Click="Browse_Click" IsEnabled="{x:Bind Vm.CanMove}"
+                ToolTipService.ToolTip="Move or rename the file" />
+        <TextBlock Grid.Row="9" Text="Login" Style="{StaticResource FieldLabelStyle}" />
+        <Grid Grid.Row="9" Grid.Column="1" Grid.ColumnSpan="2" ColumnSpacing="10" Visibility="{x:Bind Vm.IsPlainFile}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBox PlaceholderText="User name (if the site needs one)" IsSpellCheckEnabled="False"
+                     Text="{x:Bind Vm.User, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            <PasswordBox Grid.Column="1" PlaceholderText="Password" Password="{x:Bind Vm.Password, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+        </Grid>
+        <TextBlock Grid.Row="10" Text="Description" Style="{StaticResource FieldLabelStyle}" />
+        <TextBox Grid.Row="10" Grid.Column="1" Grid.ColumnSpan="2" Height="58" AcceptsReturn="True" TextWrapping="Wrap"
+                 Text="{x:Bind Vm.Description, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+    </Grid>
+</controls:DialogPage>

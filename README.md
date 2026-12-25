@@ -27,13 +27,15 @@ Start with Windows, .torrent and magnet links, dark mode).
 
 **Window**
 - Toolbar: Add URL, Resume, Stop, Stop all, Delete, Delete done, Options, Scheduler, Start queue, Stop queue
-  (Torrent and Video are shown but switched off until those steps).
+  Torrent and Video, and a search box (Ctrl+F) for the name, address and description.
 - Categories: All Downloads, Unfinished and Finished, each with Compressed, Documents, Music, Programs and Video; and Queues.
 - Add URL takes the address from the clipboard, then shows **Download File Info**: category, Save As,
   "Remember this path for … category", description, queue, file size and whether it can resume. Start Download or Download Later.
 - Progress window per download: Download status, Speed limiter and Options on completion tabs, the
   "start positions and progress by connections" bar and the connections table. It turns into the
   **Download complete** window (Open, Open folder, Close).
+- Every dialog is a window of its own: it can be moved anywhere, and several File Info windows can be open at once.
+- Right-click a column header to choose the columns and move them left or right.
 - Sort by any column (click the header; again to reverse), resize columns (drag the header edge; double-click resets),
   resize or hide the Categories pane. Widths and sorting are remembered.
 - Right-click menu: Open, Open folder, Show progress, Resume, Stop, Redownload, Move to queue, Copy address, Edit description, Delete.
@@ -64,8 +66,8 @@ Vivaldi, Opera and Firefox every time it starts (per user, no administrator righ
 
 Downloads of the chosen file types go to SwiftGet with the page's address and cookies (so links that need a
 login work) and the browser's file name. When SwiftGet is not running, the browser keeps the download;
-"Download with SwiftGet" in the right-click menu starts SwiftGet first. Video pages answer "not yet" until the
-video step, and the page button stays hidden.
+"Download with SwiftGet" in the right-click menu starts SwiftGet first. "Download all links with SwiftGet" in the page's right-click menu
+lists every link of the page to pick from.
 
 **Command line**, IDM-compatible, so existing scripts keep working:
 
@@ -146,7 +148,7 @@ For Claude Desktop, add to `claude_desktop_config.json`:
 
 ## Step 5: installer, Start with Windows, file types, dark mode
 
-- **SwiftGet-3.0.0-x64-setup.exe** (and ARM64): installs for the current user, no administrator rights, into
+- **SwiftGet-3.1.0-x64-setup.exe** (and ARM64): installs for the current user, no administrator rights, into
   `%LOCALAPPDATA%\Programs\SwiftGet`, the same place as SwiftGet 2, which it replaces (settings of SwiftGet 2 stay in
   `%APPDATA%\SwiftGet`; SwiftGet 3 starts with its own list). Parts: the app and swiftget-cli, the video tools
   (yt-dlp and ffmpeg), a desktop shortcut, .torrent files and magnet links, Start with Windows. A running SwiftGet
@@ -158,10 +160,23 @@ For Claude Desktop, add to `claude_desktop_config.json`:
   Light or Dark. The dark theme covers the main window, dialogs, the progress window and its title bars; it applies
   the next time SwiftGet starts.
 
+## 3.1: more of what classic download managers do
+
+- **Downloads while File Info is open**: the file is already arriving while you choose its name and folder; Cancel deletes it
+  again. Options › Downloads turns this off.
+- **Properties** (Alt+Enter): status, size, address, web page, login, description. A fresh address continues an expired
+  download; a new Save As moves or renames the file.
+- **Batch download** (Tasks): an address with `*` for a range of numbers (with leading zeros) or letters, up to 10,000 files.
+- **Links**: "Download all links" of a page from the browser, or every link in the text on the clipboard, in one list.
+- **Logins** for sites that ask for one (HTTP Basic and FTP): per download in Add URL or Properties, or per site in
+  Options › Site logins. Passwords are encrypted for the Windows account (DPAPI) and sent only to the site they are for.
+- **When a queue is done** (Scheduler): open a file or program, exit SwiftGet, sleep, hibernate or shut down, after a
+  60-second countdown that can be cancelled.
+
 ## Build it (one step, on Windows)
 
 - **`Build SwiftGet.cmd`** builds SwiftGet, updates your portable test folder, and makes
-  `dist\SwiftGet-3.0.0-x64-portable.zip` and `dist\SwiftGet-3.0.0-x64-setup.exe`.
+  `dist\SwiftGet-3.1.0-x64-portable.zip` and `dist\SwiftGet-3.1.0-x64-setup.exe`.
 - **`Apply patch.cmd`** builds SwiftGet and only updates the portable folder.
 
 Both run `Build-SwiftGet.ps1` (its options are at the top of the file). It finds the portable folder by itself when it is
@@ -198,7 +213,7 @@ For ARM64 PCs use `-r win-arm64 -p:Platform=ARM64`. The console tool goes into t
 The installer needs NSIS 3 (`winget install NSIS.NSIS` or `choco install nsis`):
 
 ```powershell
-python tools/build_installer.py --stage out/SwiftGet --version 3.0.0 --arch x64 --out dist/SwiftGet-3.0.0-x64-setup.exe
+python tools/build_installer.py --stage out/SwiftGet --version 3.1.0 --arch x64 --out dist/SwiftGet-3.1.0-x64-setup.exe
 ```
 
 The GitHub workflow in `.github/workflows/windows.yml` runs the tests on Windows and Linux, builds x64 and ARM64
@@ -220,7 +235,7 @@ src/SwiftGet.Presentation   view models for every window and dialog (plain .NET,
 src/SwiftGet.App            the WinUI 3 app: XAML, controls, dialogs, Windows services
 src/SwiftGet.Cli            swiftget-cli.exe: the console tool and MCP server
 src/SwiftGet.Torrents       torrents on MonoTorrent (behind the core's ITorrentEngine)
-tests/SwiftGet.Tests        81 tests against real local web and FTP servers, yt-dlp and the console tool as a process
+tests/SwiftGet.Tests        91 tests against real local web and FTP servers, yt-dlp and the console tool as a process
 installer/, tools/          the NSIS installer script and its builder
 extension/                  the browser extension (Chromium and Firefox), shipped next to SwiftGet.exe
 ```

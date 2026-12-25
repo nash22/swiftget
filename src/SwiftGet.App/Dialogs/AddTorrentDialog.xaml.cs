@@ -1,11 +1,12 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using SwiftGet.App.Controls;
 using SwiftGet.App.Services;
 using SwiftGet.Presentation;
 
 namespace SwiftGet.App.Dialogs;
 
-public sealed partial class AddTorrentDialog : ContentDialog
+public sealed partial class AddTorrentDialog : DialogPage
 {
     private readonly DialogService _dialogs;
     private readonly Func<AddTorrentViewModel, Task> _browse;

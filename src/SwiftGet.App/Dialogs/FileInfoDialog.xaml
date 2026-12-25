@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ContentDialog
+<controls:DialogPage
     x:Class="SwiftGet.App.Dialogs.FileInfoDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:SwiftGet.App.Controls"
     Title="Download File Info"
     PrimaryButtonText="Start Download"
     SecondaryButtonText="Download Later"
@@ -10,9 +11,6 @@
     DefaultButton="Primary"
     IsPrimaryButtonEnabled="{x:Bind Vm.CanDownload, Mode=OneWay}"
     IsSecondaryButtonEnabled="{x:Bind Vm.CanDownload, Mode=OneWay}">
-    <ContentDialog.Resources>
-        <x:Double x:Key="ContentDialogMaxWidth">780</x:Double>
-    </ContentDialog.Resources>
 
     <Grid Width="660" RowSpacing="8" ColumnSpacing="10">
         <Grid.ColumnDefinitions>
@@ -83,4 +81,4 @@
         <TextBlock Grid.Row="6" Grid.ColumnSpan="3" Text="{x:Bind Vm.DuplicateText, Mode=OneWay}" TextWrapping="Wrap"
                    Foreground="{ThemeResource ClassicWarningTextBrush}" FontSize="12.5" Visibility="{x:Bind Vm.HasDuplicate, Mode=OneWay}" />
     </Grid>
-</ContentDialog>
+</controls:DialogPage>

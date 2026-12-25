@@ -112,16 +112,19 @@ public sealed partial class CellsPanel : Panel
         Unloaded += (_, _) => { if (Layout is { } l) l.WidthsChanged -= OnWidthsChanged; };
     }
 
-    private void OnWidthsChanged() => InvalidateMeasure();
+    private void OnWidthsChanged()
+    {
+        InvalidateMeasure();
+        InvalidateArrange(); // a new order changes no size
+    }
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        var cols = Layout?.Columns;
         double height = 0, width = 0;
         for (int i = 0; i < Children.Count; i++)
         {
-            double w = cols is not null && i < cols.Count ? cols[i].Width : 0;
-            Children[i].Measure(new Size(w, double.IsInfinity(availableSize.Height) ? double.PositiveInfinity : availableSize.Height));
+            double w = WidthOf(i);
+            Children[i].Measure(new Size(w, availableSize.Height));
             height = Math.Max(height, Children[i].DesiredSize.Height);
             width += w;
         }
@@ -130,15 +133,27 @@ public sealed partial class CellsPanel : Panel
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        var cols = Layout?.Columns;
+        if (Layout is not { } layout) return finalSize;
         double x = 0;
-        for (int i = 0; i < Children.Count; i++)
+        // The cells are in the order of layout.Columns; the user's order says where each one goes.
+        foreach (var column in layout.InOrder)
         {
-            double w = cols is not null && i < cols.Count ? cols[i].Width : 0;
-            Children[i].Arrange(new Rect(x, 0, w, finalSize.Height));
+            int i = IndexOf(layout, column);
+            if (i < 0 || i >= Children.Count) continue;
+            double w = column.ShownWidth;
+            Children[i].Arrange(new Rect(w > 0 ? x : -20000, 0, w, finalSize.Height)); // hidden: out of sight
             x += w;
         }
         return finalSize;
+    }
+
+    private static double WidthOf(int i) => Layout is { } l && i < l.Columns.Count ? l.Columns[i].ShownWidth : 0;
+
+    private static int IndexOf(ColumnLayout layout, ListColumn column)
+    {
+        for (int i = 0; i < layout.Columns.Count; i++)
+            if (ReferenceEquals(layout.Columns[i], column)) return i;
+        return -1;
     }
 }
 

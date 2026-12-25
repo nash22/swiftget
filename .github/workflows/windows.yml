@@ -102,9 +102,9 @@ jobs:
           if (-not (Get-Command makensis -ErrorAction SilentlyContinue) -and -not (Test-Path 'C:\Program Files (x86)\NSIS\makensis.exe')) {
             choco install nsis -y --no-progress
           }
-          python tools/build_installer.py --stage out/SwiftGet --version 3.0.0 --arch $arch --out "dist/SwiftGet-3.0.0-$arch-setup.exe"
+          python tools/build_installer.py --stage out/SwiftGet --version 3.1.0 --arch $arch --out "dist/SwiftGet-3.0.0-$arch-setup.exe"
           New-Item -ItemType File -Force out/SwiftGet/portable | Out-Null
-          Compress-Archive -Path out/SwiftGet/* -DestinationPath "dist/SwiftGet-3.0.0-$arch-portable.zip"
+          Compress-Archive -Path out/SwiftGet/* -DestinationPath "dist/SwiftGet-3.1.0-$arch-portable.zip"
           Remove-Item out/SwiftGet/portable
           Get-ChildItem dist
 
@@ -113,7 +113,7 @@ jobs:
         shell: pwsh
         run: |
           $dir = "$env:LOCALAPPDATA\Programs\SwiftGet"
-          Start-Process dist/SwiftGet-3.0.0-x64-setup.exe -ArgumentList '/S' -Wait
+          Start-Process dist/SwiftGet-3.1.0-x64-setup.exe -ArgumentList '/S' -Wait
           foreach ($f in 'SwiftGet.exe', 'swiftget-cli.exe', 'Uninstall.exe', 'Tools\yt-dlp.exe', 'Extension\Chromium\manifest.json') {
             if (-not (Test-Path "$dir\$f")) { throw "$f was not installed" }
           }
@@ -138,5 +138,5 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: SwiftGet-3.0.0-${{ matrix.arch }}
+          name: SwiftGet-3.1.0-${{ matrix.arch }}
           path: dist/*

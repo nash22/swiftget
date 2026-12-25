@@ -42,6 +42,8 @@ public partial class App : Application
             CrashLog.Write(e);
             Controls.UiBrushes.Dark = false;
         }
+        // Closing a dialog while the main window is in the tray must not end SwiftGet.
+        DispatcherShutdownMode = DispatcherShutdownMode.OnExplicitShutdown;
         UnhandledException += (_, e) =>
         {
             CrashLog.Write(e.Exception);

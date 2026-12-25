@@ -12,9 +12,9 @@ namespace SwiftGet.App.Services;
 /// </summary>
 internal static class NumberEntry
 {
-    public static void Commit(ContentDialog dialog)
+    public static void Commit(FrameworkElement page)
     {
-        if (dialog.XamlRoot is not { } root || FocusManager.GetFocusedElement(root) is not TextBox box) return;
+        if (page.XamlRoot is not { } root || FocusManager.GetFocusedElement(root) is not TextBox box) return;
         for (DependencyObject? d = box; d is not null; d = VisualTreeHelper.GetParent(d))
         {
             if (d is not NumberBox number) continue;

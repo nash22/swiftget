@@ -10,6 +10,8 @@
         <Grid.KeyboardAccelerators>
             <KeyboardAccelerator Modifiers="Control" Key="N" Invoked="AddUrl_Invoked" />
             <KeyboardAccelerator Modifiers="Control" Key="L" Invoked="Limiter_Invoked" />
+            <KeyboardAccelerator Modifiers="Control" Key="F" Invoked="Find_Invoked" />
+            <KeyboardAccelerator Modifiers="Menu" Key="Enter" Invoked="Properties_Invoked" />
         </Grid.KeyboardAccelerators>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -26,6 +28,8 @@
                 </MenuBar.Resources>
                 <MenuBarItem Title="Tasks">
                     <MenuFlyoutItem Text="Add new download..." Command="{x:Bind Vm.AddUrlCommand}" KeyboardAcceleratorTextOverride="Ctrl+N" />
+                    <MenuFlyoutItem Text="Add batch download..." Command="{x:Bind Vm.BatchCommand}" />
+                    <MenuFlyoutItem Text="Add links from the clipboard..." Command="{x:Bind Vm.ClipboardLinksCommand}" />
                     <MenuFlyoutItem Text="Download a folder (open directory)..." Command="{x:Bind Vm.OpenDirectoryCommand}" />
                     <MenuFlyoutItem Text="Download video..." Command="{x:Bind Vm.VideoCommand}" />
                     <MenuFlyoutItem Text="Add torrent..." Command="{x:Bind Vm.TorrentCommand}" />
@@ -41,12 +45,15 @@
                     <MenuFlyoutItem Text="Open folder" Command="{x:Bind Vm.OpenFolderCommand}" />
                     <MenuFlyoutItem Text="Show progress" Command="{x:Bind Vm.ShowProgressCommand}" />
                     <MenuFlyoutSeparator />
+                    <MenuFlyoutItem Text="Properties..." Command="{x:Bind Vm.PropertiesCommand}" KeyboardAcceleratorTextOverride="Alt+Enter" />
                     <MenuFlyoutItem Text="Copy address" Command="{x:Bind Vm.CopyUrlCommand}" />
                     <MenuFlyoutItem Text="Redownload" Command="{x:Bind Vm.RedownloadCommand}" />
                     <MenuFlyoutSeparator />
                     <MenuFlyoutItem Text="Delete..." Command="{x:Bind Vm.DeleteCommand}" KeyboardAcceleratorTextOverride="Del" />
                 </MenuBarItem>
                 <MenuBarItem Title="Downloads">
+                    <MenuFlyoutItem Text="Find" Click="Find_Click" KeyboardAcceleratorTextOverride="Ctrl+F" />
+                    <MenuFlyoutSeparator />
                     <MenuFlyoutItem Text="Resume" Command="{x:Bind Vm.ResumeCommand}" />
                     <MenuFlyoutItem Text="Stop" Command="{x:Bind Vm.StopCommand}" />
                     <MenuFlyoutItem Text="Stop all" Command="{x:Bind Vm.StopAllCommand}" />
@@ -70,8 +77,15 @@
 
         <!-- Toolbar -->
         <Grid Grid.Row="1" Background="{ThemeResource ClassicToolbarBrush}">
-            <Border BorderBrush="{ThemeResource ClassicTopLineBrush}" BorderThickness="0,1,0,0" />
-            <Border BorderBrush="{ThemeResource ClassicBorderBrush}" BorderThickness="0,0,0,1" />
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Border Grid.ColumnSpan="2" BorderBrush="{ThemeResource ClassicTopLineBrush}" BorderThickness="0,1,0,0" />
+            <Border Grid.ColumnSpan="2" BorderBrush="{ThemeResource ClassicBorderBrush}" BorderThickness="0,0,0,1" />
+            <TextBox x:Name="SearchBox" Grid.Column="1" Width="190" Margin="6,0,12,0" VerticalAlignment="Center" IsSpellCheckEnabled="False"
+                     PlaceholderText="Find a download" KeyDown="SearchBox_KeyDown"
+                     Text="{x:Bind Vm.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
             <ScrollViewer HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Hidden"
                           VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" Padding="6,4,6,6">
                 <StackPanel x:Name="Toolbar" Orientation="Horizontal">
@@ -352,6 +366,7 @@
                                 <MenuFlyoutSeparator />
                                 <MenuFlyoutItem Text="Copy address" Command="{x:Bind Vm.CopyUrlCommand}" />
                                 <MenuFlyoutItem Text="Edit description..." Click="EditDescription_Click" />
+                                <MenuFlyoutItem Text="Properties..." Command="{x:Bind Vm.PropertiesCommand}" KeyboardAcceleratorTextOverride="Alt+Enter" />
                                 <MenuFlyoutSeparator />
                                 <MenuFlyoutItem Text="Delete..." Command="{x:Bind Vm.DeleteCommand}" KeyboardAcceleratorTextOverride="Del" />
                             </MenuFlyout>

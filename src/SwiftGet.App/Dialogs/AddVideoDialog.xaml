@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ContentDialog
+<controls:DialogPage
     x:Class="SwiftGet.App.Dialogs.AddVideoDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:SwiftGet.App.Controls"
     Title="Download video"
     PrimaryButtonText="Start Download"
     SecondaryButtonText="Download Later"
@@ -10,9 +11,6 @@
     DefaultButton="Primary"
     IsPrimaryButtonEnabled="{x:Bind Vm.CanDownload, Mode=OneWay}"
     IsSecondaryButtonEnabled="{x:Bind Vm.CanDownload, Mode=OneWay}">
-    <ContentDialog.Resources>
-        <x:Double x:Key="ContentDialogMaxWidth">780</x:Double>
-    </ContentDialog.Resources>
 
     <StackPanel Width="640" Spacing="10">
         <TextBlock Text="{x:Bind Vm.Url}" FontSize="12.5" Foreground="{ThemeResource ClassicLinkBrush}" TextTrimming="CharacterEllipsis" IsTextSelectionEnabled="True" />
@@ -55,4 +53,4 @@
         </Grid>
         <TextBox Header="Description" Text="{x:Bind Vm.Description, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
     </StackPanel>
-</ContentDialog>
+</controls:DialogPage>

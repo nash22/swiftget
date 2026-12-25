@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<controls:DialogPage
+    x:Class="SwiftGet.App.Dialogs.BatchDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:SwiftGet.App.Controls"
+    Title="Add batch download"
+    PrimaryButtonText="OK"
+    CloseButtonText="Cancel"
+    DefaultButton="Primary"
+    IsPrimaryButtonEnabled="{x:Bind Vm.CanAdd, Mode=OneWay}">
+    <StackPanel Width="620" Spacing="10">
+        <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{ThemeResource ClassicSubTextBrush}"
+                   Text="For files with a number or letter in the address, like https://site.com/pic1.jpg to pic100.jpg: put a * in its place." />
+        <TextBox Header="Address" IsSpellCheckEnabled="False" PlaceholderText="https://site.com/pic*.jpg"
+                 Text="{x:Bind Vm.Address, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+        <Grid ColumnSpacing="10" RowSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="110" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <RadioButton Content="Numbers" GroupName="BatchKind" VerticalAlignment="Bottom" IsChecked="{x:Bind Vm.UseNumbers, Mode=TwoWay}" />
+            <NumberBox Grid.Column="1" Header="From" Minimum="0" SpinButtonPlacementMode="Inline" Value="{x:Bind Vm.From, Mode=TwoWay}" IsEnabled="{x:Bind Vm.UseNumbers, Mode=OneWay}" />
+            <NumberBox Grid.Column="2" Header="To" Minimum="0" SpinButtonPlacementMode="Inline" Value="{x:Bind Vm.To, Mode=TwoWay}" IsEnabled="{x:Bind Vm.UseNumbers, Mode=OneWay}" />
+            <NumberBox Grid.Column="3" Header="Digits (3 = 001)" Minimum="1" Maximum="9" SpinButtonPlacementMode="Inline" Value="{x:Bind Vm.Width, Mode=TwoWay}" IsEnabled="{x:Bind Vm.UseNumbers, Mode=OneWay}" />
+            <RadioButton Grid.Row="1" Content="Letters" GroupName="BatchKind" IsChecked="{x:Bind Vm.UseLetters, Mode=TwoWay}" />
+            <TextBox Grid.Row="1" Grid.Column="1" MaxLength="1" IsSpellCheckEnabled="False" Text="{x:Bind Vm.FromLetter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{x:Bind Vm.UseLetters, Mode=OneWay}" />
+            <TextBox Grid.Row="1" Grid.Column="2" MaxLength="1" IsSpellCheckEnabled="False" Text="{x:Bind Vm.ToLetter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{x:Bind Vm.UseLetters, Mode=OneWay}" />
+        </Grid>
+        <Grid ColumnSpacing="10" RowSpacing="3" MinHeight="84">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="90" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <TextBlock Grid.Row="0" Text="First file" Style="{StaticResource FieldLabelStyle}" />
+            <TextBlock Grid.Row="0" Grid.Column="1" Text="{x:Bind Vm.First, Mode=OneWay}" Style="{StaticResource FieldValueStyle}" />
+            <TextBlock Grid.Row="1" Text="Second file" Style="{StaticResource FieldLabelStyle}" />
+            <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Bind Vm.Second, Mode=OneWay}" Style="{StaticResource FieldValueStyle}" />
+            <TextBlock Grid.Row="2" Text="Last file" Style="{StaticResource FieldLabelStyle}" />
+            <TextBlock Grid.Row="2" Grid.Column="1" Text="{x:Bind Vm.Last, Mode=OneWay}" Style="{StaticResource FieldValueStyle}" />
+            <TextBlock Grid.Row="3" Text="Together" Style="{StaticResource FieldLabelStyle}" />
+            <TextBlock Grid.Row="3" Grid.Column="1" Text="{x:Bind Vm.CountText, Mode=OneWay}" Style="{StaticResource FieldValueStyle}" />
+        </Grid>
+        <TextBlock Text="{x:Bind Vm.Error, Mode=OneWay}" TextWrapping="Wrap" FontSize="12.5" Foreground="{ThemeResource ClassicWarningTextBrush}"
+                   Visibility="{x:Bind Vm.HasError, Mode=OneWay}" />
+    </StackPanel>
+</controls:DialogPage>

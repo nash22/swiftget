@@ -7,7 +7,7 @@ using SwiftGet.Presentation;
 
 namespace SwiftGet.App.Dialogs;
 
-public sealed partial class FileInfoDialog : ContentDialog
+public sealed partial class FileInfoDialog : DialogPage
 {
     private readonly DialogService _dialogs;
 

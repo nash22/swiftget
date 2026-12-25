@@ -22,7 +22,7 @@ param(
     [ValidateSet('x64', 'arm64')] [string] $Arch,
     [switch] $Test,
     [switch] $NoVideoTools,
-    [string] $Version = '3.0.0'
+    [string] $Version = '3.1.0'
 )
 
 $ErrorActionPreference = 'Stop'

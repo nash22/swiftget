@@ -1,11 +1,12 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using SwiftGet.App.Controls;
 using SwiftGet.App.Services;
 using SwiftGet.Presentation;
 
 namespace SwiftGet.App.Dialogs;
 
-public sealed partial class OptionsDialog : ContentDialog
+public sealed partial class OptionsDialog : DialogPage
 {
     private readonly DialogService _dialogs;
     private readonly IShellService _shell;
@@ -24,7 +25,7 @@ public sealed partial class OptionsDialog : ContentDialog
 
     private void SectionList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        FrameworkElement[] pages = [DownloadsPage, FoldersPage, BrowserPage, MediaPage, GeneralPage];
+        FrameworkElement[] pages = [DownloadsPage, FoldersPage, BrowserPage, LoginsPage, MediaPage, GeneralPage];
         for (int i = 0; i < pages.Length; i++)
             pages[i].Visibility = i == SectionList.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -32,6 +33,11 @@ public sealed partial class OptionsDialog : ContentDialog
     private void ThemeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (ThemeBox.SelectedIndex >= 0) Vm.ThemeIndex = ThemeBox.SelectedIndex;
+    }
+
+    private void RemoveLogin_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is SiteLoginRow row) Vm.Logins.Remove(row);
     }
 
     private async void BrowseCategory_Click(object sender, RoutedEventArgs e)

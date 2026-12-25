@@ -1,15 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ContentDialog
+<controls:DialogPage
     x:Class="SwiftGet.App.Dialogs.SchedulerDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:SwiftGet.App.Controls"
     xmlns:vm="using:SwiftGet.Presentation"
     Title="Scheduler"
     CloseButtonText="Close"
     DefaultButton="Close">
-    <ContentDialog.Resources>
-        <x:Double x:Key="ContentDialogMaxWidth">800</x:Double>
-    </ContentDialog.Resources>
 
     <Grid Width="680" ColumnSpacing="16">
         <Grid.ColumnDefinitions>
@@ -79,6 +77,18 @@
                            Value="{x:Bind Vm.MaxConcurrent, Mode=TwoWay}" />
             </Grid>
 
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="170" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ComboBox x:Name="WhenDoneBox" Header="When the queue is done" HorizontalAlignment="Stretch" SelectionChanged="WhenDoneBox_SelectionChanged" />
+                <TextBox Grid.Column="1" Header="and open this file or program" IsSpellCheckEnabled="False" PlaceholderText="(none)"
+                         Text="{x:Bind Vm.OpenWhenDone, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                <Button Grid.Column="2" Content="..." MinWidth="36" VerticalAlignment="Bottom" Click="BrowseOpen_Click" />
+            </Grid>
+
             <StackPanel Orientation="Horizontal" Spacing="8">
                 <Button Content="Start now" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind Vm.StartNowCommand}" />
                 <Button Content="Stop now" Command="{x:Bind Vm.StopNowCommand}" />
@@ -97,4 +107,4 @@
             </ListView>
         </StackPanel>
     </Grid>
-</ContentDialog>
+</controls:DialogPage>

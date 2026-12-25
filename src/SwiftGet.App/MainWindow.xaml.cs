@@ -137,7 +137,7 @@ public sealed partial class MainWindow : Window
     private IReadOnlyList<TrayMenuItem> BuildTrayMenu() =>
     [
         new("Open SwiftGet", ShowAndActivate, IsDefault: true),
-        new("Add URL...", () => { ShowAndActivate(); Vm.AddUrlCommand.Execute(null); }),
+        new("Add URL...", () => Vm.AddUrlCommand.Execute(null)),
         TrayMenuItem.Separator,
         new($"Start queue ({Vm.TargetQueueName})", () => Vm.StartQueueCommand.Execute(null), Enabled: Vm.StartQueueCommand.CanExecute(null)),
         new("Stop all downloads", () => Vm.StopAllCommand.Execute(null), Enabled: Vm.StopAllCommand.CanExecute(null)),
@@ -170,12 +170,15 @@ public sealed partial class MainWindow : Window
         int h = Math.Min((int)(height * Scale), area.Height);
         if (AppWindow.Presenter is OverlappedPresenter p)
         {
-            // Small enough for a laptop, large enough for the biggest dialog (dialogs live inside the window).
-            p.PreferredMinimumWidth = Math.Min((int)(900 * Scale), area.Width);
-            p.PreferredMinimumHeight = Math.Min((int)(700 * Scale), area.Height);
+            // Below this the toolbar and list are of no use.
+            p.PreferredMinimumWidth = Math.Min((int)(640 * Scale), area.Width);
+            p.PreferredMinimumHeight = Math.Min((int)(420 * Scale), area.Height);
         }
         AppWindow.MoveAndResize(new RectInt32(area.X + (area.Width - w) / 2, area.Y + (area.Height - h) / 2, w, h));
     }
+
+    /// <summary>On the screen: not hidden in the tray, and not minimized.</summary>
+    internal bool IsShown => AppWindow.IsVisible && AppWindow.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Minimized };
 
     /// <summary>Shows the window (also when it is hidden in the tray) and brings it to the front.</summary>
     public void ShowAndActivate()
@@ -216,7 +219,7 @@ public sealed partial class MainWindow : Window
         try
         {
             Vm.SaveLayout();
-            _dialogs.CloseAllProgressWindows();
+            _dialogs.CloseAllWindows();
             AppWindow.Hide();
             if (_pipe is not null) await _pipe.DisposeAsync();
             if (_api is not null) await _api.DisposeAsync();
@@ -271,8 +274,35 @@ public sealed partial class MainWindow : Window
             cell.Tapped += (_, _) => Vm.SortBy(key);
             cell.PointerEntered += (_, _) => cell.Background = UiBrushes.Themed("#E5F3FF", "#1D2E3F");
             cell.PointerExited += (_, _) => cell.Background = transparent;
+            var menu = new MenuFlyout();
+            FillHeaderMenu(menu, col); // an empty menu would not open
+            menu.Opening += (_, _) => FillHeaderMenu(menu, col);
+            cell.ContextFlyout = menu;
             HeaderPanel.Children.Add(cell);
         }
+    }
+
+    /// <summary>Right-click on a column header: which columns to show, and moving this one.</summary>
+    private void FillHeaderMenu(MenuFlyout menu, ListColumn col)
+    {
+        menu.Items.Clear();
+        foreach (var c in Vm.Columns.InOrder)
+        {
+            var item = new ToggleMenuFlyoutItem { Text = c.Header == "Q" ? "Q (queue state)" : c.Header, IsChecked = c.Visible, IsEnabled = ColumnLayout.CanHide(c) };
+            item.Click += (_, _) => c.Visible = item.IsChecked;
+            menu.Items.Add(item);
+        }
+        void Add(string text, Action action)
+        {
+            var item = new MenuFlyoutItem { Text = text };
+            item.Click += (_, _) => action();
+            menu.Items.Add(item);
+        }
+        menu.Items.Add(new MenuFlyoutSeparator());
+        Add($"Move \"{col.Header}\" left", () => Vm.Columns.Move(col, -1));
+        Add($"Move \"{col.Header}\" right", () => Vm.Columns.Move(col, 1));
+        menu.Items.Add(new MenuFlyoutSeparator());
+        Add("Reset the columns", Vm.Columns.Reset);
     }
 
     /// <summary>The list fills the visible width, and scrolls sideways when the columns are wider than that.</summary>
@@ -323,7 +353,7 @@ public sealed partial class MainWindow : Window
                 Vm.DeleteCommand.Execute(null);
                 e.Handled = true;
                 break;
-            case Windows.System.VirtualKey.Enter when Vm.Selection.Count == 1:
+            case Windows.System.VirtualKey.Enter when Vm.Selection.Count == 1 && !e.KeyStatus.IsMenuKeyDown: // Alt+Enter: Properties
                 Vm.Activate(Vm.Selection[0]);
                 e.Handled = true;
                 break;
@@ -360,6 +390,34 @@ public sealed partial class MainWindow : Window
     private void Limiter_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         Vm.ToggleLimiterCommand.Execute(null);
+        args.Handled = true;
+    }
+
+    private void Find()
+    {
+        SearchBox.Focus(FocusState.Programmatic);
+        SearchBox.SelectAll();
+    }
+
+    private void Find_Click(object sender, RoutedEventArgs e) => Find();
+
+    private void Find_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        Find();
+        args.Handled = true;
+    }
+
+    private void SearchBox_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != Windows.System.VirtualKey.Escape) return;
+        Vm.SearchText = "";
+        List.Focus(FocusState.Programmatic);
+        e.Handled = true;
+    }
+
+    private void Properties_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        Vm.PropertiesCommand.Execute(null);
         args.Handled = true;
     }
 

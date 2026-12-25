@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ContentDialog
+<controls:DialogPage
     x:Class="SwiftGet.App.Dialogs.OptionsDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:SwiftGet.App.Controls"
     xmlns:vm="using:SwiftGet.Presentation"
     Title="Options"
     PrimaryButtonText="OK"
     CloseButtonText="Cancel"
     DefaultButton="Primary">
-    <ContentDialog.Resources>
-        <x:Double x:Key="ContentDialogMaxWidth">800</x:Double>
+    <controls:DialogPage.Resources>
         <Style x:Key="SectionStyle" TargetType="TextBlock">
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Margin" Value="0,10,0,2" />
         </Style>
-    </ContentDialog.Resources>
+    </controls:DialogPage.Resources>
 
     <!-- Sections on the left, the chosen one on the right. The order of the list and of the pages is the same (see Pages in the code). -->
     <Grid Width="700" Height="470" ColumnSpacing="20">
@@ -28,6 +28,7 @@
             <ListViewItem Content="Downloads" />
             <ListViewItem Content="Save to" />
             <ListViewItem Content="Browser" />
+            <ListViewItem Content="Site logins" />
             <ListViewItem Content="Torrents and video" />
             <ListViewItem Content="General" />
         </ListView>
@@ -70,6 +71,9 @@
                         <NumberBox Grid.Column="1" Minimum="0" Maximum="100" SpinButtonPlacementMode="Inline" VerticalAlignment="Center"
                                    Value="{x:Bind Vm.MaxRetries, Mode=TwoWay}" />
                     </Grid>
+                    <CheckBox IsChecked="{x:Bind Vm.DownloadWhileInfo, Mode=TwoWay}">
+                        <TextBlock Text="Start downloading while the Download File Info window is still open" TextWrapping="Wrap" />
+                    </CheckBox>
                     <TextBlock Text="Speed limiter" Style="{StaticResource SectionStyle}" />
                     <CheckBox IsChecked="{x:Bind Vm.SpeedLimiterEnabled, Mode=TwoWay}">
                         <TextBlock Text="Limit the total download speed" TextWrapping="Wrap" />
@@ -175,6 +179,35 @@
                 </StackPanel>
             </ScrollViewer>
 
+            <ScrollViewer x:Name="LoginsPage" Padding="0,0,18,0" Visibility="Collapsed">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="Site logins" Style="{StaticResource SectionStyle}" Margin="0,0,0,2" />
+                    <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource ClassicSubTextBrush}"
+                               Text="Used for every download from the site and its sub-domains. Add a folder to be more exact: example.com/files. Passwords are saved encrypted for your Windows account." />
+                    <ItemsControl ItemsSource="{x:Bind Vm.Logins}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SiteLoginRow">
+                                <Grid ColumnSpacing="6" Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="130" />
+                                        <ColumnDefinition Width="130" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox PlaceholderText="Site" IsSpellCheckEnabled="False" Text="{x:Bind Site, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBox Grid.Column="1" PlaceholderText="User name" IsSpellCheckEnabled="False" Text="{x:Bind User, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <PasswordBox Grid.Column="2" PlaceholderText="Password" Password="{x:Bind Password, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <Button Grid.Column="3" MinWidth="36" Tag="{x:Bind}" Click="RemoveLogin_Click" ToolTipService.ToolTip="Remove">
+                                        <FontIcon Glyph="&#xE711;" FontSize="11" />
+                                    </Button>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Content="Add a site" Command="{x:Bind Vm.AddLoginCommand}" />
+                </StackPanel>
+            </ScrollViewer>
+
             <ScrollViewer x:Name="MediaPage" Padding="0,0,18,0" Visibility="Collapsed">
                 <StackPanel Spacing="10">
                     <TextBlock Text="Torrents" Style="{StaticResource SectionStyle}" Margin="0,0,0,2" />
@@ -238,4 +271,4 @@
             </ScrollViewer>
         </Grid>
     </Grid>
-</ContentDialog>
+</controls:DialogPage>
