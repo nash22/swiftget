@@ -45,6 +45,34 @@ public static class ShellTests
     }
 
     [Test]
+    public static async Task OptionsNumbersAndFolders()
+    {
+        var (mgr, dir) = EngineTests.NewManager();
+        using var _ = dir;
+        await using var __ = mgr;
+        mgr.Settings.ConnectionsPerDownload = 8;
+        var o = new OptionsViewModel(mgr);
+        var raised = new List<string?>();
+        o.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+        o.ConnectionsPerDownload = double.NaN;
+        Assert.Equal(8.0, o.ConnectionsPerDownload, "an emptied box keeps the old number");
+        Assert.True(raised.Contains(nameof(o.ConnectionsPerDownload)), "and the box is told to show it again");
+        o.ConnectionsPerDownload = 40;
+        Assert.Equal(32.0, o.ConnectionsPerDownload);
+
+        var video = o.Folders.Single(f => f.Category == SwiftGet.Core.Models.Categories.Video);
+        var newRoot = dir.File("elsewhere");
+        o.DownloadRoot = newRoot;
+        Assert.Equal(Path.Combine(newRoot, "Video"), video.DefaultFolder, "grey folder follows the download folder");
+        video.Folder = "not a full path";
+        o.Save();
+        Assert.Equal(newRoot, mgr.Settings.DownloadRoot);
+        Assert.False(mgr.Settings.CategoryFolders.ContainsKey(video.Category), "a half path is not saved");
+        Assert.True(o.ShellError.Contains("not a full path"), "and the user is told: " + o.ShellError);
+        Assert.Equal(32, mgr.Settings.ConnectionsPerDownload);
+    }
+
+    [Test]
     public static async Task OptionsChangeOnlyWhatChanged()
     {
         var (mgr, dir) = EngineTests.NewManager();

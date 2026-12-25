@@ -59,12 +59,13 @@ public sealed class SchedulerViewModel : ObservableObject
     }
 
     public string Name { get => _name; set => Set(ref _name, value); }
-    public bool ScheduleEnabled { get => _scheduleOn; set => Set(ref _scheduleOn, value); }
+    public bool ScheduleEnabled { get => _scheduleOn; set { if (Set(ref _scheduleOn, value)) Raise(nameof(StopTimeEnabled)); } }
     public TimeSpan StartAt { get => _startAt; set => Set(ref _startAt, value); }
-    public bool StopEnabled { get => _stopOn; set => Set(ref _stopOn, value); }
+    public bool StopEnabled { get => _stopOn; set { if (Set(ref _stopOn, value)) Raise(nameof(StopTimeEnabled)); } }
+    public bool StopTimeEnabled => ScheduleEnabled && StopEnabled;
     public TimeSpan StopAt { get => _stopAt; set => Set(ref _stopAt, value); }
     /// <summary>0 = use the global setting.</summary>
-    public double MaxConcurrent { get => _maxConcurrent; set => Set(ref _maxConcurrent, double.IsNaN(value) ? 0 : Math.Clamp(Math.Round(value), 0, 20)); }
+    public double MaxConcurrent { get => _maxConcurrent; set => SetNumber(ref _maxConcurrent, value, 0, 20); }
     public string RunningText => _selected?.Running == true ? "This queue is running." : "This queue is stopped.";
 
     private void Load()
@@ -107,6 +108,7 @@ public sealed class SchedulerViewModel : ObservableObject
             var renamed = opt with { Name = q.Name };
             _selectedOption = renamed;
             Queues[i] = renamed;
+            Raise(nameof(SelectedQueue)); // replacing the row cleared the list's selection
         }
         _mgr.UpdateQueue(q);
     }

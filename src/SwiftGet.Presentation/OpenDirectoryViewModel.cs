@@ -99,7 +99,7 @@ public sealed class OpenDirectoryViewModel : ObservableObject
     }
 
     /// <summary>How many levels of sub-folders to follow (0 = only this folder).</summary>
-    public double Depth { get => _depth; set => Set(ref _depth, double.IsNaN(value) ? 0 : Math.Clamp(Math.Round(value), 0, 10)); }
+    public double Depth { get => _depth; set => SetNumber(ref _depth, value, 0, 10); }
 
     public bool IsScanning
     {

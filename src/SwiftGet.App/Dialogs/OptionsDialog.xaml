@@ -9,132 +9,233 @@
     CloseButtonText="Cancel"
     DefaultButton="Primary">
     <ContentDialog.Resources>
-        <x:Double x:Key="ContentDialogMaxWidth">720</x:Double>
+        <x:Double x:Key="ContentDialogMaxWidth">800</x:Double>
         <Style x:Key="SectionStyle" TargetType="TextBlock">
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Margin" Value="0,10,0,2" />
         </Style>
     </ContentDialog.Resources>
 
-    <ScrollViewer MaxHeight="540" Width="600" Padding="0,0,14,0">
-        <StackPanel Spacing="8">
-            <TextBlock Text="Connections" Style="{StaticResource SectionStyle}" Margin="0,0,0,2" />
-            <Grid ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <NumberBox Header="Connections per file" Minimum="1" Maximum="32" SpinButtonPlacementMode="Compact"
-                           Value="{x:Bind Vm.ConnectionsPerDownload, Mode=TwoWay}" />
-                <NumberBox Grid.Column="1" Header="Files at the same time" Minimum="1" Maximum="20" SpinButtonPlacementMode="Compact"
-                           Value="{x:Bind Vm.MaxConcurrentDownloads, Mode=TwoWay}" />
-                <NumberBox Grid.Column="2" Header="Retries after a network error" Minimum="0" Maximum="100" SpinButtonPlacementMode="Compact"
-                           Value="{x:Bind Vm.MaxRetries, Mode=TwoWay}" />
-            </Grid>
+    <!-- Sections on the left, the chosen one on the right. The order of the list and of the pages is the same (see Pages in the code). -->
+    <Grid Width="700" Height="470" ColumnSpacing="20">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="160" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
 
-            <TextBlock Text="Speed limiter" Style="{StaticResource SectionStyle}" />
-            <StackPanel Orientation="Horizontal" Spacing="12">
-                <CheckBox Content="Limit the total download speed to" IsChecked="{x:Bind Vm.SpeedLimiterEnabled, Mode=TwoWay}" />
-                <NumberBox Width="130" Minimum="1" SpinButtonPlacementMode="Compact" SmallChange="64" LargeChange="512"
-                           Value="{x:Bind Vm.SpeedLimitKBps, Mode=TwoWay}" IsEnabled="{x:Bind Vm.SpeedLimiterEnabled, Mode=OneWay}" />
-                <TextBlock Text="KB/sec" VerticalAlignment="Center" />
-            </StackPanel>
+        <ListView x:Name="SectionList" SelectionMode="Single" SelectionChanged="SectionList_SelectionChanged"
+                  BorderBrush="{ThemeResource ClassicBorderBrush}" BorderThickness="0,0,1,0" Padding="0,0,8,0">
+            <ListViewItem Content="Downloads" />
+            <ListViewItem Content="Save to" />
+            <ListViewItem Content="Browser" />
+            <ListViewItem Content="Torrents and video" />
+            <ListViewItem Content="General" />
+        </ListView>
 
-            <TextBlock Text="Save to" Style="{StaticResource SectionStyle}" />
-            <Grid ColumnSpacing="8">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBox Header="Download folder (each category gets a folder inside it)" IsSpellCheckEnabled="False"
-                         Text="{x:Bind Vm.DownloadRoot, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                <Button Grid.Column="1" Content="Browse..." VerticalAlignment="Bottom" Click="BrowseRoot_Click" />
-            </Grid>
-            <TextBlock Text="Folder for a category (leave empty to use the folder above)" FontSize="12.5"
-                       Foreground="{ThemeResource ClassicSubTextBrush}" />
-            <ItemsControl ItemsSource="{x:Bind Vm.Folders}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:CategoryFolderViewModel">
-                        <Grid ColumnSpacing="8" Margin="0,0,0,6">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="100" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{x:Bind Category}" VerticalAlignment="Center" />
-                            <TextBox Grid.Column="1" IsSpellCheckEnabled="False"
-                                     Text="{x:Bind Folder, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                        </Grid>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-
-            <TextBlock Text="Browser integration" Style="{StaticResource SectionStyle}" />
-            <CheckBox Content="Take over downloads of these file types from the browser" IsChecked="{x:Bind Vm.CaptureEnabled, Mode=TwoWay}" />
-            <Grid ColumnSpacing="8">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBox Header="File types (also used for links copied to the clipboard)" AcceptsReturn="False" TextWrapping="Wrap"
-                         Height="84" IsSpellCheckEnabled="False" FontSize="12.5"
-                         Text="{x:Bind Vm.CaptureTypes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                <Button Grid.Column="1" Content="Default" VerticalAlignment="Bottom" Click="ResetTypes_Click" />
-            </Grid>
-            <Grid ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="180" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <NumberBox Header="Smaller than (KB) stays in the browser" Minimum="0" SpinButtonPlacementMode="Compact"
-                           Value="{x:Bind Vm.CaptureMinKB, Mode=TwoWay}" />
-                <TextBox Grid.Column="1" Header="Sites whose downloads stay in the browser" PlaceholderText="example.com, intranet.local"
-                         IsSpellCheckEnabled="False" Text="{x:Bind Vm.CaptureExcludeSites, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-            </Grid>
-            <Border Background="{ThemeResource ClassicPanelBrush}" BorderBrush="{ThemeResource ClassicColumnLineBrush}" BorderThickness="1" CornerRadius="4" Padding="10,8">
-                <StackPanel Spacing="6">
-                    <TextBlock Text="{x:Bind Vm.BrowserStatus}" TextWrapping="Wrap" FontSize="12.5" />
-                    <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{ThemeResource ClassicSubTextBrush}"
-                               Text="Add the SwiftGet extension once. Chrome, Edge, Brave, Vivaldi, Opera: open the browser's Extensions page, turn on Developer mode, choose Load unpacked and pick the Chromium folder. Firefox: open about:debugging, This Firefox, Load Temporary Add-on, and pick manifest.json in the Firefox folder." />
-                    <Button Content="Show the extension folder" Click="ShowExtension_Click" />
+        <Grid Grid.Column="1">
+            <ScrollViewer x:Name="DownloadsPage" Padding="0,0,18,0" Visibility="Collapsed">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="Connections" Style="{StaticResource SectionStyle}" Margin="0,0,0,2" />
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="170" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Connections per file" TextWrapping="Wrap" />
+                            <TextBlock Text="More can be faster; some servers allow only a few." FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource ClassicSubTextBrush}" />
+                        </StackPanel>
+                        <NumberBox Grid.Column="1" Minimum="1" Maximum="32" SpinButtonPlacementMode="Inline" VerticalAlignment="Center"
+                                   Value="{x:Bind Vm.ConnectionsPerDownload, Mode=TwoWay}" />
+                    </Grid>
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="170" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Files downloading at the same time" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <NumberBox Grid.Column="1" Minimum="1" Maximum="20" SpinButtonPlacementMode="Inline" VerticalAlignment="Center"
+                                   Value="{x:Bind Vm.MaxConcurrentDownloads, Mode=TwoWay}" />
+                    </Grid>
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="170" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Retries after a network error" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <NumberBox Grid.Column="1" Minimum="0" Maximum="100" SpinButtonPlacementMode="Inline" VerticalAlignment="Center"
+                                   Value="{x:Bind Vm.MaxRetries, Mode=TwoWay}" />
+                    </Grid>
+                    <TextBlock Text="Speed limiter" Style="{StaticResource SectionStyle}" />
+                    <CheckBox IsChecked="{x:Bind Vm.SpeedLimiterEnabled, Mode=TwoWay}">
+                        <TextBlock Text="Limit the total download speed" TextWrapping="Wrap" />
+                    </CheckBox>
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="170" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Maximum speed, KB per second" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <NumberBox Grid.Column="1" Minimum="1" SmallChange="64" LargeChange="512" SpinButtonPlacementMode="Inline" VerticalAlignment="Center"
+                                   Value="{x:Bind Vm.SpeedLimitKBps, Mode=TwoWay}" IsEnabled="{x:Bind Vm.SpeedLimiterEnabled, Mode=OneWay}" />
+                    </Grid>
+                    <TextBlock Text="Windows shown for downloads" Style="{StaticResource SectionStyle}" />
+                    <CheckBox IsChecked="{x:Bind Vm.ShowProgressWindow, Mode=TwoWay}">
+                        <TextBlock Text="Show the progress window when a download starts" TextWrapping="Wrap" />
+                    </CheckBox>
+                    <CheckBox IsChecked="{x:Bind Vm.ShowCompleteDialog, Mode=TwoWay}">
+                        <TextBlock Text="Show the 'Download complete' window" TextWrapping="Wrap" />
+                    </CheckBox>
                 </StackPanel>
-            </Border>
+            </ScrollViewer>
 
-            <TextBlock Text="Torrents and videos" Style="{StaticResource SectionStyle}" />
-            <Grid ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <NumberBox Header="Seed torrents until uploaded × size (0 = no seeding)" Minimum="0" Maximum="100" SmallChange="0.5"
-                           SpinButtonPlacementMode="Compact" Value="{x:Bind Vm.TorrentSeedRatio, Mode=TwoWay}" />
-                <NumberBox Grid.Column="1" Header="Torrent upload limit, KB/sec (0 = none)" Minimum="0" SpinButtonPlacementMode="Compact"
-                           Value="{x:Bind Vm.TorrentUploadLimitKBps, Mode=TwoWay}" />
-            </Grid>
-            <CheckBox Content="Show a 'Download video' button on video pages (browser extension)" IsChecked="{x:Bind Vm.CaptureVideoButton, Mode=TwoWay}" />
-            <TextBlock Text="{x:Bind Vm.VideoStatus}" FontSize="12.5" TextWrapping="Wrap" Foreground="{ThemeResource ClassicSubTextBrush}" />
-            <TextBlock Text="{x:Bind Vm.TorrentStatus}" FontSize="12.5" TextWrapping="Wrap" Foreground="{ThemeResource ClassicSubTextBrush}" />
+            <ScrollViewer x:Name="FoldersPage" Padding="0,0,18,0" Visibility="Collapsed">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="Download folder" Style="{StaticResource SectionStyle}" Margin="0,0,0,2" />
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox IsSpellCheckEnabled="False" Text="{x:Bind Vm.DownloadRoot, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <Button Grid.Column="1" Content="Browse..." Click="BrowseRoot_Click" />
+                    </Grid>
+                    <TextBlock Text="Folders for categories" Style="{StaticResource SectionStyle}" />
+                    <TextBlock Text="Leave a box empty to use the folder shown in grey." FontSize="12" TextWrapping="Wrap"
+                               Foreground="{ThemeResource ClassicSubTextBrush}" />
+                    <ItemsControl ItemsSource="{x:Bind Vm.Folders}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:CategoryFolderViewModel">
+                                <Grid ColumnSpacing="8" Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="96" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{x:Bind Category}" VerticalAlignment="Center" />
+                                    <TextBox Grid.Column="1" IsSpellCheckEnabled="False" PlaceholderText="{x:Bind DefaultFolder, Mode=OneWay}"
+                                             Text="{x:Bind Folder, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <Button Grid.Column="2" Content="..." MinWidth="36" Tag="{x:Bind}" Click="BrowseCategory_Click" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
 
-            <TextBlock Text="General" Style="{StaticResource SectionStyle}" />
-            <CheckBox Content="Keep running in the notification area when the window is closed" IsChecked="{x:Bind Vm.CloseToTray, Mode=TwoWay}" />
-            <CheckBox Content="Watch the clipboard: a copied link to a file of the types above opens the Add dialog"
-                      IsChecked="{x:Bind Vm.MonitorClipboard, Mode=TwoWay}" />
-            <CheckBox Content="Show Windows notifications (finished and failed downloads, finished queues)"
-                      IsChecked="{x:Bind Vm.ShowNotifications, Mode=TwoWay}" />
-            <CheckBox Content="Start SwiftGet when I sign in to Windows (in the notification area)"
-                      IsChecked="{x:Bind Vm.StartWithWindows, Mode=TwoWay}" Visibility="{x:Bind Vm.HasWindowsShell}" />
-            <CheckBox Content="Open .torrent files and magnet links with SwiftGet"
-                      IsChecked="{x:Bind Vm.OpensTorrents, Mode=TwoWay}" Visibility="{x:Bind Vm.HasWindowsShell}" />
-            <ComboBox Header="Look (applies the next time SwiftGet starts)" MinWidth="240"
-                      ItemsSource="{x:Bind Vm.ThemeNames}" SelectedIndex="{x:Bind Vm.ThemeIndex, Mode=TwoWay}" />
+            <ScrollViewer x:Name="BrowserPage" Padding="0,0,18,0" Visibility="Collapsed">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="Browser extension" Style="{StaticResource SectionStyle}" Margin="0,0,0,2" />
+                    <Border Background="{ThemeResource ClassicPanelBrush}" BorderBrush="{ThemeResource ClassicColumnLineBrush}"
+                            BorderThickness="1" CornerRadius="4" Padding="10,8">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{x:Bind Vm.BrowserStatus}" TextWrapping="Wrap" FontSize="12.5" />
+                            <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{ThemeResource ClassicSubTextBrush}"
+                                       Text="Chrome, Edge, Brave, Vivaldi, Opera: open the Extensions page, turn on Developer mode, choose Load unpacked and pick the Chromium folder." />
+                            <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{ThemeResource ClassicSubTextBrush}"
+                                       Text="Firefox: open about:debugging, This Firefox, Load Temporary Add-on, and pick manifest.json in the Firefox folder." />
+                            <Button Content="Show the extension folder" Click="ShowExtension_Click" />
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="Downloads taken over from the browser" Style="{StaticResource SectionStyle}" />
+                    <CheckBox IsChecked="{x:Bind Vm.CaptureEnabled, Mode=TwoWay}">
+                        <TextBlock Text="Take over downloads of these file types" TextWrapping="Wrap" />
+                    </CheckBox>
+                    <TextBox AcceptsReturn="False" TextWrapping="Wrap" Height="96" IsSpellCheckEnabled="False" FontSize="12.5"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             Text="{x:Bind Vm.CaptureTypes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="These types are also used for links copied to the clipboard." FontSize="12" TextWrapping="Wrap"
+                                   VerticalAlignment="Center" Foreground="{ThemeResource ClassicSubTextBrush}" />
+                        <Button Grid.Column="1" Content="Default types" Click="ResetTypes_Click" />
+                    </Grid>
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="170" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Leave files smaller than this to the browser, KB" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <NumberBox Grid.Column="1" Minimum="0" SpinButtonPlacementMode="Inline" VerticalAlignment="Center"
+                                   Value="{x:Bind Vm.CaptureMinKB, Mode=TwoWay}" />
+                    </Grid>
+                    <TextBox Header="Sites whose downloads stay in the browser" PlaceholderText="example.com, intranet.local"
+                             IsSpellCheckEnabled="False" Text="{x:Bind Vm.CaptureExcludeSites, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+            </ScrollViewer>
 
-            <TextBlock Text="Windows" Style="{StaticResource SectionStyle}" />
-            <CheckBox Content="Show the progress window when a download starts" IsChecked="{x:Bind Vm.ShowProgressWindow, Mode=TwoWay}" />
-            <CheckBox Content="Show the 'Download complete' window" IsChecked="{x:Bind Vm.ShowCompleteDialog, Mode=TwoWay}" />
+            <ScrollViewer x:Name="MediaPage" Padding="0,0,18,0" Visibility="Collapsed">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="Torrents" Style="{StaticResource SectionStyle}" Margin="0,0,0,2" />
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="170" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Seed until uploaded this many times the size" TextWrapping="Wrap" />
+                            <TextBlock Text="0 = stop as soon as the download is done" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource ClassicSubTextBrush}" />
+                        </StackPanel>
+                        <NumberBox Grid.Column="1" Minimum="0" Maximum="100" SmallChange="0.5" SpinButtonPlacementMode="Inline" VerticalAlignment="Center"
+                                   Value="{x:Bind Vm.TorrentSeedRatio, Mode=TwoWay}" />
+                    </Grid>
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="170" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Upload limit, KB per second" TextWrapping="Wrap" />
+                            <TextBlock Text="0 = no limit" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource ClassicSubTextBrush}" />
+                        </StackPanel>
+                        <NumberBox Grid.Column="1" Minimum="0" SmallChange="16" LargeChange="128" SpinButtonPlacementMode="Inline" VerticalAlignment="Center"
+                                   Value="{x:Bind Vm.TorrentUploadLimitKBps, Mode=TwoWay}" />
+                    </Grid>
+                    <TextBlock Text="{x:Bind Vm.TorrentStatus}" FontSize="12.5" TextWrapping="Wrap" Foreground="{ThemeResource ClassicSubTextBrush}" />
+                    <TextBlock Text="Video pages" Style="{StaticResource SectionStyle}" />
+                    <CheckBox IsChecked="{x:Bind Vm.CaptureVideoButton, Mode=TwoWay}">
+                        <TextBlock Text="Show a 'Download video' button on video pages (browser extension)" TextWrapping="Wrap" />
+                    </CheckBox>
+                    <TextBlock Text="{x:Bind Vm.VideoStatus}" FontSize="12.5" TextWrapping="Wrap" Foreground="{ThemeResource ClassicSubTextBrush}" />
+                </StackPanel>
+            </ScrollViewer>
 
-            <TextBlock Text="Advanced" Style="{StaticResource SectionStyle}" />
-            <TextBox Header="User agent (empty = SwiftGet's default)" IsSpellCheckEnabled="False"
-                     Text="{x:Bind Vm.UserAgent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-        </StackPanel>
-    </ScrollViewer>
+            <ScrollViewer x:Name="GeneralPage" Padding="0,0,18,0" Visibility="Collapsed">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="SwiftGet" Style="{StaticResource SectionStyle}" Margin="0,0,0,2" />
+                    <ComboBox x:Name="ThemeBox" Header="Look (applies the next time SwiftGet starts)" MinWidth="240"
+                              SelectionChanged="ThemeBox_SelectionChanged" />
+                    <CheckBox IsChecked="{x:Bind Vm.CloseToTray, Mode=TwoWay}">
+                        <TextBlock Text="Keep running in the notification area when the window is closed" TextWrapping="Wrap" />
+                    </CheckBox>
+                    <CheckBox IsChecked="{x:Bind Vm.ShowNotifications, Mode=TwoWay}">
+                        <TextBlock Text="Show Windows notifications (finished and failed downloads, finished queues)" TextWrapping="Wrap" />
+                    </CheckBox>
+                    <CheckBox IsChecked="{x:Bind Vm.MonitorClipboard, Mode=TwoWay}">
+                        <TextBlock Text="Watch the clipboard: a copied link to a file opens the Add dialog" TextWrapping="Wrap" />
+                    </CheckBox>
+                    <CheckBox IsChecked="{x:Bind Vm.StartWithWindows, Mode=TwoWay}" Visibility="{x:Bind Vm.HasWindowsShell}">
+                        <TextBlock Text="Start SwiftGet when I sign in to Windows (in the notification area)" TextWrapping="Wrap" />
+                    </CheckBox>
+                    <CheckBox IsChecked="{x:Bind Vm.OpensTorrents, Mode=TwoWay}" Visibility="{x:Bind Vm.HasWindowsShell}">
+                        <TextBlock Text="Open .torrent files and magnet links with SwiftGet" TextWrapping="Wrap" />
+                    </CheckBox>
+                    <TextBlock Text="Advanced" Style="{StaticResource SectionStyle}" />
+                    <TextBox Header="User agent (empty = SwiftGet's default)" IsSpellCheckEnabled="False"
+                             Text="{x:Bind Vm.UserAgent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
 </ContentDialog>

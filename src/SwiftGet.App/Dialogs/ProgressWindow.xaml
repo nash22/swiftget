@@ -6,7 +6,7 @@
     xmlns:controls="using:SwiftGet.App.Controls"
     xmlns:vm="using:SwiftGet.Presentation">
 
-    <Grid x:Name="Root" Background="{ThemeResource ClassicWindowBrush}" Padding="14,10,14,12">
+    <Grid x:Name="Root" KeyboardAcceleratorPlacementMode="Hidden" Background="{ThemeResource ClassicWindowBrush}" Padding="14,10,14,12">
         <Grid.KeyboardAccelerators>
             <KeyboardAccelerator Key="Escape" Invoked="Escape_Invoked" />
         </Grid.KeyboardAccelerators>
@@ -22,7 +22,7 @@
             <TabView IsAddTabButtonVisible="False" TabWidthMode="SizeToContent" CanReorderTabs="False" CanDragTabs="False">
                 <TabView.TabItems>
                     <TabViewItem Header="Download status" IsClosable="False">
-                        <StackPanel Spacing="4" Padding="6,10,6,4">
+                        <StackPanel Spacing="4" Padding="6,10,6,4" MinHeight="190">
                             <TextBlock Text="{x:Bind Vm.Url}" Foreground="{ThemeResource ClassicLinkBrush}" FontSize="12.5" TextTrimming="CharacterEllipsis"
                                        IsTextSelectionEnabled="True" Margin="0,0,0,6" />
                             <Grid ColumnSpacing="14" RowSpacing="3">
@@ -56,11 +56,11 @@
                     </TabViewItem>
 
                     <TabViewItem Header="Speed limiter" IsClosable="False">
-                        <StackPanel Spacing="10" Padding="6,12,6,4">
+                        <StackPanel Spacing="10" Padding="6,12,6,4" MinHeight="190">
                             <CheckBox Content="Use the speed limiter for this file" IsChecked="{x:Bind Vm.UseLimiter, Mode=TwoWay}" />
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <TextBlock Text="Maximum download speed" VerticalAlignment="Center" />
-                                <NumberBox Width="130" Minimum="1" SpinButtonPlacementMode="Compact" SmallChange="32" LargeChange="256"
+                                <NumberBox Width="170" Minimum="1" SpinButtonPlacementMode="Inline" SmallChange="32" LargeChange="256"
                                            Value="{x:Bind Vm.LimitKBps, Mode=TwoWay}" IsEnabled="{x:Bind Vm.UseLimiter, Mode=OneWay}" />
                                 <TextBlock Text="KB/sec" VerticalAlignment="Center" />
                             </StackPanel>
@@ -70,7 +70,7 @@
                     </TabViewItem>
 
                     <TabViewItem Header="Options on completion" IsClosable="False">
-                        <StackPanel Spacing="8" Padding="6,12,6,4">
+                        <StackPanel Spacing="8" Padding="6,12,6,4" MinHeight="190">
                             <CheckBox Content="Show the 'Download complete' window" IsChecked="{x:Bind Vm.ShowCompleteDialog, Mode=TwoWay}" />
                             <CheckBox Content="Open the file when it is done" IsChecked="{x:Bind Vm.OpenWhenDone, Mode=TwoWay}" />
                             <CheckBox Content="Open its folder when it is done" IsChecked="{x:Bind Vm.OpenFolderWhenDone, Mode=TwoWay}" />

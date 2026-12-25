@@ -72,6 +72,24 @@ public sealed class FakeTorrentEngine : ITorrentEngine
 public static class TorrentTests
 {
     [Test]
+    public static async Task ChangingTheLinkDropsTheOldFiles()
+    {
+        var (mgr, dir) = EngineTests.NewManager();
+        using var _ = dir;
+        await using var __ = mgr;
+        mgr.TorrentEngine = new FakeTorrentEngine();
+        var vm = new AddTorrentViewModel(mgr, "magnet:?xt=urn:btih:abc123&dn=The%20Big+Film&tr=x");
+        Assert.Equal("The Big Film", vm.Name, "name from the link while peers are asked");
+        await vm.LoadAsync();
+        Assert.True(vm.CanDownload && vm.Files.Count > 0, "read: " + vm.StatusText);
+        vm.Source = "magnet:?xt=urn:btih:def456&dn=Other";
+        Assert.True(!vm.CanDownload && vm.Files.Count == 0, "the old torrent's files cannot be downloaded for the new link");
+        Assert.Equal("Other", vm.Name);
+        await vm.LoadAsync();
+        Assert.True(vm.CanDownload, "read again");
+    }
+
+    [Test]
     public static async Task MagnetLinkToSeedingTorrent()
     {
         var (mgr, dir) = EngineTests.NewManager();

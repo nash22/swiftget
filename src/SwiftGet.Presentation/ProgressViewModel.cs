@@ -101,7 +101,12 @@ public sealed class ProgressViewModel : ObservableObject
     public double LimitKBps
     {
         get => _limitKBps;
-        set { if (Set(ref _limitKBps, double.IsNaN(value) ? 0 : Math.Max(1, value))) ApplyLimit(); }
+        set
+        {
+            var before = _limitKBps;
+            SetNumber(ref _limitKBps, value, 1, 10_000_000); // an emptied box keeps the limit, it does not switch it off
+            if (_limitKBps != before) ApplyLimit();
+        }
     }
 
     private void ApplyLimit() => _mgr.SetSpeedLimit(Item.Id, UseLimiter ? (long)(LimitKBps * 1024) : 0);

@@ -35,6 +35,9 @@ jobs:
           Invoke-WebRequest $env:FFMPEG_ZIP -OutFile ffmpeg.zip
           Expand-Archive ffmpeg.zip -DestinationPath ffmpeg-dl
           (Get-ChildItem ffmpeg-dl -Recurse -Filter ffmpeg.exe | Select-Object -First 1).DirectoryName | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+      - name: Windows' XAML against the code
+        run: python tools/check_xaml.py
+
       - name: Engine, FTP, video and view-model tests
         run: dotnet run -c Release --project tests/SwiftGet.Tests
       - name: Torrent library builds

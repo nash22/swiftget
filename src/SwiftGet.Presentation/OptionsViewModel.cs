@@ -5,9 +5,11 @@ using SwiftGet.Core.Models;
 
 namespace SwiftGet.Presentation;
 
-public sealed class CategoryFolderViewModel(string category, string folder) : ObservableObject
+public sealed class CategoryFolderViewModel(string category, string folder, string defaultFolder) : ObservableObject
 {
-    private string _folder = folder;
+    private string _folder = folder, _default = defaultFolder;
+    /// <summary>Where files of this category go while <see cref="Folder"/> is empty (shown greyed in the box).</summary>
+    public string DefaultFolder { get => _default; set => Set(ref _default, value); }
     public string Category { get; } = category;
     public string Folder { get => _folder; set => Set(ref _folder, value); }
 }
@@ -64,17 +66,27 @@ public sealed class OptionsViewModel : ObservableObject
             : "Video pages: yt-dlp not found (it belongs in the Tools folder next to SwiftGet.exe).";
         TorrentStatus = mgr.TorrentEngine is null ? "Torrents: not available in this build." : "Torrents: ready.";
         foreach (var c in Categories.All.Prepend(Categories.General))
-            Folders.Add(new CategoryFolderViewModel(c, s.CategoryFolders.TryGetValue(c, out var f) ? f : ""));
+            Folders.Add(new CategoryFolderViewModel(c, s.CategoryFolders.TryGetValue(c, out var f) ? f : "", DefaultFolder(c)));
     }
 
-    public double ConnectionsPerDownload { get => _connections; set => Set(ref _connections, Clamp(value, 1, 32)); }
-    public double MaxConcurrentDownloads { get => _maxConcurrent; set => Set(ref _maxConcurrent, Clamp(value, 1, 20)); }
-    public double MaxRetries { get => _maxRetries; set => Set(ref _maxRetries, Clamp(value, 0, 100)); }
+    public double ConnectionsPerDownload { get => _connections; set => SetNumber(ref _connections, value, 1, 32); }
+    public double MaxConcurrentDownloads { get => _maxConcurrent; set => SetNumber(ref _maxConcurrent, value, 1, 20); }
+    public double MaxRetries { get => _maxRetries; set => SetNumber(ref _maxRetries, value, 0, 100); }
     public bool SpeedLimiterEnabled { get => _limiterOn; set => Set(ref _limiterOn, value); }
-    public double SpeedLimitKBps { get => _limitKBps; set => Set(ref _limitKBps, Clamp(value, 1, 10_000_000)); }
+    public double SpeedLimitKBps { get => _limitKBps; set => SetNumber(ref _limitKBps, value, 1, 10_000_000); }
     public bool ShowProgressWindow { get => _showProgress; set => Set(ref _showProgress, value); }
     public bool ShowCompleteDialog { get => _showComplete; set => Set(ref _showComplete, value); }
-    public string DownloadRoot { get => _root; set => Set(ref _root, value); }
+    public string DownloadRoot
+    {
+        get => _root;
+        set
+        {
+            if (!Set(ref _root, value)) return;
+            foreach (var f in Folders) f.DefaultFolder = DefaultFolder(f.Category);
+        }
+    }
+
+    private string DefaultFolder(string category) => category == Categories.General ? _root : Path.Combine(_root, category);
     public string UserAgent { get => _userAgent; set => Set(ref _userAgent, value); }
     /// <summary>Per-category folders; empty = "Download root\Category".</summary>
     public ObservableCollection<CategoryFolderViewModel> Folders { get; } = new();
@@ -94,7 +106,7 @@ public sealed class OptionsViewModel : ObservableObject
     public bool HasWindowsShell => _shell is not null;
     public bool StartWithWindows { get => _startWithWindows; set => Set(ref _startWithWindows, value); }
     public bool OpensTorrents { get => _opensTorrents; set => Set(ref _opensTorrents, value); }
-    /// <summary>Why a Windows setting could not be changed, after Save (empty when all went well).</summary>
+    /// <summary>What could not be changed and why, after Save (empty when all went well).</summary>
     public string ShellError { get; private set; } = "";
 
     // ---- Browser integration
@@ -102,7 +114,7 @@ public sealed class OptionsViewModel : ObservableObject
     /// <summary>File types SwiftGet takes over from the browser and the clipboard, separated by spaces.</summary>
     public string CaptureTypes { get => _captureTypes; set => Set(ref _captureTypes, value); }
     public string CaptureExcludeSites { get => _excludeSites; set => Set(ref _excludeSites, value); }
-    public double CaptureMinKB { get => _minKB; set => Set(ref _minKB, Clamp(value, 0, 10_000_000)); }
+    public double CaptureMinKB { get => _minKB; set => SetNumber(ref _minKB, value, 0, 10_000_000); }
     public void ResetCaptureTypes() => CaptureTypes = Core.Integration.CaptureRules.DefaultTypes;
 
     /// <summary>Shown in the Browser section: where the extension is and whether the browsers can find SwiftGet.</summary>
@@ -110,15 +122,13 @@ public sealed class OptionsViewModel : ObservableObject
     public string BrowserStatus { get; init; } = "";
 
     // ---- Torrents and videos
-    public double TorrentSeedRatio { get => _seedRatio; set => Set(ref _seedRatio, double.IsNaN(value) ? 0 : Math.Clamp(Math.Round(value, 1), 0, 100)); }
-    public double TorrentUploadLimitKBps { get => _uploadKB; set => Set(ref _uploadKB, Clamp(value, 0, 10_000_000)); }
+    public double TorrentSeedRatio { get => _seedRatio; set => SetNumber(ref _seedRatio, value, 0, 100, 1); }
+    public double TorrentUploadLimitKBps { get => _uploadKB; set => SetNumber(ref _uploadKB, value, 0, 10_000_000); }
     public bool CaptureVideoButton { get => _videoButton; set => Set(ref _videoButton, value); }
     public string VideoStatus { get; }
     public string TorrentStatus { get; }
 
     public bool Saved { get; private set; }
-
-    private static double Clamp(double v, double lo, double hi) => double.IsNaN(v) ? lo : Math.Clamp(Math.Round(v), lo, hi);
 
     public void Save()
     {
@@ -130,7 +140,7 @@ public sealed class OptionsViewModel : ObservableObject
         s.SpeedLimitKBps = (long)SpeedLimitKBps;
         s.ShowProgressWindow = ShowProgressWindow;
         s.ShowCompleteDialog = ShowCompleteDialog;
-        if (!string.IsNullOrWhiteSpace(DownloadRoot)) s.DownloadRoot = DownloadRoot.Trim();
+        if (IsFolder(DownloadRoot)) s.DownloadRoot = DownloadRoot.Trim();
         s.UserAgent = UserAgent.Trim();
         s.CloseToTray = CloseToTray;
         s.MonitorClipboard = MonitorClipboard;
@@ -155,16 +165,27 @@ public sealed class OptionsViewModel : ObservableObject
             }
             catch (Exception e) when (e is UnauthorizedAccessException or IOException or System.Security.SecurityException)
             {
-                ShellError = "Windows did not allow the change: " + e.Message;
+                AddError("Windows did not allow the change: " + e.Message);
             }
         }
         foreach (var f in Folders)
         {
             if (string.IsNullOrWhiteSpace(f.Folder)) s.CategoryFolders.Remove(f.Category);
-            else s.CategoryFolders[f.Category] = f.Folder.Trim();
+            else if (IsFolder(f.Folder)) s.CategoryFolders[f.Category] = f.Folder.Trim();
         }
         _mgr.ApplySettings();
         try { _mgr.SaveSettings(); } catch (IOException) { }
         Saved = true;
     }
+
+    /// <summary>A usable folder is a full path (C:\Downloads); anything else keeps the old folder and is reported.</summary>
+    private bool IsFolder(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return false;
+        if (Path.IsPathFullyQualified(path.Trim())) return true;
+        AddError($"\"{path.Trim()}\" is not a full folder path (like C:\\Downloads), so that folder was not changed.");
+        return false;
+    }
+
+    private void AddError(string text) => ShellError = ShellError.Length == 0 ? text : ShellError + "\n" + text;
 }

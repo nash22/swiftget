@@ -52,7 +52,7 @@
                 <CheckBox Grid.Row="1" Content="Stop the queue at" MinWidth="170" IsChecked="{x:Bind Vm.StopEnabled, Mode=TwoWay}"
                           IsEnabled="{x:Bind Vm.ScheduleEnabled, Mode=OneWay}" />
                 <TimePicker Grid.Row="1" Grid.Column="1" ClockIdentifier="24HourClock" Time="{x:Bind Vm.StopAt, Mode=TwoWay}"
-                            IsEnabled="{x:Bind Vm.StopEnabled, Mode=OneWay}" />
+                            IsEnabled="{x:Bind Vm.StopTimeEnabled, Mode=OneWay}" />
             </Grid>
 
             <TextBlock Text="On these days" FontSize="12.5" Foreground="{ThemeResource ClassicSubTextBrush}" />
@@ -69,9 +69,15 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <NumberBox Header="Files at the same time in this queue (0 = the Options setting)" Minimum="0" Maximum="20"
-                       SpinButtonPlacementMode="Compact" HorizontalAlignment="Left" Width="300"
-                       Value="{x:Bind Vm.MaxConcurrent, Mode=TwoWay}" />
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="170" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Files at the same time in this queue (0 = as set in Options)" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <NumberBox Grid.Column="1" Minimum="0" Maximum="20" SpinButtonPlacementMode="Inline"
+                           Value="{x:Bind Vm.MaxConcurrent, Mode=TwoWay}" />
+            </Grid>
 
             <StackPanel Orientation="Horizontal" Spacing="8">
                 <Button Content="Start now" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind Vm.StartNowCommand}" />
@@ -81,7 +87,14 @@
             </StackPanel>
 
             <TextBlock Text="Files waiting in this queue" FontSize="12.5" Foreground="{ThemeResource ClassicSubTextBrush}" />
-            <ListView Height="110" BorderBrush="{ThemeResource ClassicBorderBrush}" BorderThickness="1" SelectionMode="None" ItemsSource="{x:Bind Vm.Files}" />
+            <ListView Height="110" BorderBrush="{ThemeResource ClassicBorderBrush}" BorderThickness="1" SelectionMode="None" ItemsSource="{x:Bind Vm.Files}"
+                      ItemContainerStyle="{StaticResource ClassicRowStyle}">
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <TextBlock Text="{x:Bind}" Style="{StaticResource CellTextStyle}" />
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
         </StackPanel>
     </Grid>
 </ContentDialog>

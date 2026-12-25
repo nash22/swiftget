@@ -40,6 +40,15 @@ public static class UiBrushes
         return b;
     }
 
+    /// <summary>An icon colour chosen for a white list; in the dark theme a lighter shade of it, so it stays visible.</summary>
+    public static SolidColorBrush Icon(string hex)
+    {
+        if (!Dark || string.IsNullOrEmpty(hex)) return Get(hex);
+        var c = ParseColor(hex);
+        static byte Lift(byte v) => (byte)(v + (255 - v) * 0.35);
+        return Get($"#{Lift(c.R):X2}{Lift(c.G):X2}{Lift(c.B):X2}");
+    }
+
     public static SolidColorBrush Tone(StatusTone tone) => tone switch
     {
         StatusTone.Warning => Themed("#8A5300", "#F7C548"),

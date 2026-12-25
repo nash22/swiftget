@@ -24,6 +24,11 @@
                 <Setter Property="FontSize" Value="12.5" />
             </Style>
 
+            <!-- The same rows with a check box in them: a check box needs 32 px, or it is cut off. -->
+            <Style x:Key="TickRowStyle" TargetType="ListViewItem" BasedOn="{StaticResource ClassicRowStyle}">
+                <Setter Property="Height" Value="32" />
+            </Style>
+
         </ResourceDictionary>
     </Application.Resources>
 </Application>

@@ -30,14 +30,14 @@
         <Grid ColumnSpacing="8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="120" />
+                <ColumnDefinition Width="150" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBox Header="Folder address (a web folder listing or an FTP folder)" IsSpellCheckEnabled="False"
                      PlaceholderText="https://mirror.example.org/pub/  or  ftp://ftp.example.org/files/"
                      Text="{x:Bind Vm.Url, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-            <NumberBox Grid.Column="1" Header="Sub-folders" Minimum="0" Maximum="10" SpinButtonPlacementMode="Compact"
+            <NumberBox Grid.Column="1" Header="Sub-folders" Minimum="0" Maximum="10" SpinButtonPlacementMode="Inline"
                        Value="{x:Bind Vm.Depth, Mode=TwoWay}" ToolTipService.ToolTip="How many levels of sub-folders to read (0 = only this folder)" />
             <Button Grid.Column="2" Content="Scan" VerticalAlignment="Bottom" MinWidth="70" Style="{StaticResource AccentButtonStyle}"
                     Command="{x:Bind Vm.ScanCommand}" />
@@ -64,9 +64,9 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:TypeFilterViewModel">
-                        <CheckBox MinWidth="0" Padding="6,0,8,0" IsChecked="{x:Bind On, Mode=TwoWay}">
+                        <CheckBox MinWidth="0" Padding="6,0,8,0" VerticalContentAlignment="Center" IsChecked="{x:Bind On, Mode=TwoWay}">
                             <StackPanel Orientation="Horizontal" Spacing="4">
-                                <FontIcon Glyph="{x:Bind Glyph}" FontSize="13" Foreground="{x:Bind controls:UiBrushes.Get(Color)}" />
+                                <FontIcon Glyph="{x:Bind Glyph}" FontSize="13" Foreground="{x:Bind controls:UiBrushes.Icon(Color)}" />
                                 <TextBlock Text="{x:Bind Name}" FontSize="12.5" />
                             </StackPanel>
                         </CheckBox>
@@ -79,8 +79,8 @@
                      Text="{x:Bind Vm.NameFilter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
         </Grid>
 
-        <ListView Grid.Row="3" Height="300" BorderBrush="{ThemeResource ClassicBorderBrush}" BorderThickness="1" SelectionMode="None"
-                  ItemsSource="{x:Bind Vm.Files}" ItemContainerStyle="{StaticResource ClassicRowStyle}">
+        <ListView Grid.Row="3" Height="260" BorderBrush="{ThemeResource ClassicBorderBrush}" BorderThickness="1" SelectionMode="None"
+                  ItemsSource="{x:Bind Vm.Files}" ItemContainerStyle="{StaticResource TickRowStyle}">
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="vm:RemoteFileRow">
                     <Grid ColumnSpacing="6" Padding="4,0,8,0" BorderBrush="{ThemeResource ClassicRowLineBrush}" BorderThickness="0,0,0,1">
@@ -92,7 +92,7 @@
                         </Grid.ColumnDefinitions>
                         <CheckBox MinWidth="0" Padding="0" IsChecked="{x:Bind Selected, Mode=TwoWay}" VerticalAlignment="Center" />
                         <FontIcon Grid.Column="1" Glyph="{x:Bind IconGlyph}" FontSize="14" VerticalAlignment="Center"
-                                  Foreground="{x:Bind controls:UiBrushes.Get(IconColor)}" />
+                                  Foreground="{x:Bind controls:UiBrushes.Icon(IconColor)}" />
                         <TextBlock Grid.Column="2" Text="{x:Bind RelativePath}" Style="{StaticResource CellTextStyle}" Margin="0" />
                         <TextBlock Grid.Column="3" Text="{x:Bind SizeText}" Style="{StaticResource CellTextStyle}" Margin="0"
                                    HorizontalAlignment="Right" />

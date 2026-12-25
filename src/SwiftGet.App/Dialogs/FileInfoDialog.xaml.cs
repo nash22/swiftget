@@ -38,7 +38,7 @@ public sealed partial class FileInfoDialog : ContentDialog
     {
         var (glyph, color) = Vm.Icon;
         FileIcon.Glyph = glyph;
-        FileIcon.Foreground = UiBrushes.Get(color);
+        FileIcon.Foreground = UiBrushes.Icon(color);
     }
 
     private void CategoryBox_SelectionChanged(object sender, SelectionChangedEventArgs e)

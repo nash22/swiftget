@@ -16,6 +16,16 @@ public abstract class ObservableObject : INotifyPropertyChanged
         return true;
     }
 
+    /// <summary>
+    /// For number boxes: rounds and limits the value. An emptied box (NaN) keeps the old value, and a box showing something
+    /// else than what is kept is told to show it again.
+    /// </summary>
+    protected void SetNumber(ref double field, double value, double min, double max, int digits = 0, [CallerMemberName] string? name = null)
+    {
+        double wanted = double.IsNaN(value) ? field : Math.Clamp(Math.Round(value, digits), min, max);
+        if (!Set(ref field, wanted, name) && !wanted.Equals(value)) Raise(name!);
+    }
+
     protected void Raise([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }

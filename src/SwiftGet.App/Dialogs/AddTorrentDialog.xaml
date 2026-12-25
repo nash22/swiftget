@@ -48,17 +48,21 @@
                 <FontIcon Glyph="&#xE968;" FontSize="22" Foreground="#7B4FC9" VerticalAlignment="Center" />
                 <StackPanel Grid.Column="1" Spacing="2">
                     <TextBlock Text="{x:Bind Vm.Name, Mode=OneWay}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <ProgressRing IsActive="{x:Bind Vm.IsLoading, Mode=OneWay}" Width="12" Height="12" />
-                        <TextBlock Text="{x:Bind Vm.StatusText, Mode=OneWay}" FontSize="12" TextWrapping="Wrap"
-                                   Foreground="{ThemeResource ClassicSubTextBrush}" />
-                    </StackPanel>
+                    <Grid ColumnSpacing="6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <ProgressRing IsActive="{x:Bind Vm.IsLoading, Mode=OneWay}" Width="12" Height="12" VerticalAlignment="Top" Margin="0,2,0,0" />
+                        <TextBlock Grid.Column="1" Text="{x:Bind Vm.StatusText, Mode=OneWay}" FontSize="12" TextWrapping="Wrap" MaxLines="4"
+                                   TextTrimming="CharacterEllipsis" Foreground="{ThemeResource ClassicSubTextBrush}" />
+                    </Grid>
                 </StackPanel>
             </Grid>
         </Border>
 
         <ListView Grid.Row="2" Height="240" BorderBrush="{ThemeResource ClassicBorderBrush}" BorderThickness="1" SelectionMode="None"
-                  ItemsSource="{x:Bind Vm.Files}" ItemContainerStyle="{StaticResource ClassicRowStyle}">
+                  ItemsSource="{x:Bind Vm.Files}" ItemContainerStyle="{StaticResource TickRowStyle}">
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="vm:TorrentFileRow">
                     <Grid ColumnSpacing="6" Padding="4,0,8,0" BorderBrush="{ThemeResource ClassicRowLineBrush}" BorderThickness="0,0,0,1">
@@ -70,7 +74,7 @@
                         </Grid.ColumnDefinitions>
                         <CheckBox MinWidth="0" Padding="0" IsChecked="{x:Bind Selected, Mode=TwoWay}" VerticalAlignment="Center" />
                         <FontIcon Grid.Column="1" Glyph="{x:Bind IconGlyph}" FontSize="14" VerticalAlignment="Center"
-                                  Foreground="{x:Bind controls:UiBrushes.Get(IconColor)}" />
+                                  Foreground="{x:Bind controls:UiBrushes.Icon(IconColor)}" />
                         <TextBlock Grid.Column="2" Text="{x:Bind FilePath}" Style="{StaticResource CellTextStyle}" Margin="0" />
                         <TextBlock Grid.Column="3" Text="{x:Bind SizeText}" Style="{StaticResource CellTextStyle}" Margin="0"
                                    HorizontalAlignment="Right" />
@@ -89,13 +93,13 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="150" />
+                <ColumnDefinition Width="170" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBox Header="Save to" IsSpellCheckEnabled="False" Text="{x:Bind Vm.Folder, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
             <Button Grid.Column="1" Content="..." MinWidth="36" VerticalAlignment="Bottom" Click="BrowseFolder_Click" />
             <NumberBox Grid.Column="2" Header="Seed ratio (0 = none)" Minimum="0" Maximum="100" SmallChange="0.5"
-                       SpinButtonPlacementMode="Compact" Value="{x:Bind Vm.SeedRatio, Mode=TwoWay}"
+                       SpinButtonPlacementMode="Inline" Value="{x:Bind Vm.SeedRatio, Mode=TwoWay}"
                        ToolTipService.ToolTip="Keep uploading to others until you have sent this many times the size" />
             <ComboBox x:Name="QueueBox" Grid.Column="3" Header="Queue" MinWidth="150" ItemsSource="{x:Bind Vm.Queues}"
                       SelectionChanged="QueueBox_SelectionChanged" />

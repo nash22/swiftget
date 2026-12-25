@@ -86,6 +86,9 @@ public sealed class DialogService(MainWindow window, DownloadManager manager, IS
         {
             dialog.XamlRoot = await RootAsync();
             dialog.RequestedTheme = Controls.UiBrushes.Dark ? ElementTheme.Dark : ElementTheme.Light;
+            dialog.PrimaryButtonClick += (d, _) => NumberEntry.Commit(d);
+            dialog.SecondaryButtonClick += (d, _) => NumberEntry.Commit(d);
+            dialog.CloseButtonClick += (d, _) => NumberEntry.Commit(d);
             dialog.Opened += (_, _) => DialogDrag.Attach(dialog); // the user can move it
             return await dialog.ShowAsync();
         }

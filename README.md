@@ -158,23 +158,24 @@ For Claude Desktop, add to `claude_desktop_config.json`:
   Light or Dark. The dark theme covers the main window, dialogs, the progress window and its title bars; it applies
   the next time SwiftGet starts.
 
-## Make the installer (one step, on Windows)
+## Build it (one step, on Windows)
 
-Double-click **`Build installer.cmd`** (or run `.\Build-Installer.ps1` in PowerShell). It installs the .NET 10 SDK and
-NSIS with winget if they are missing (it asks first), downloads yt-dlp and ffmpeg, builds SwiftGet.exe and
-swiftget-cli.exe, and writes `dist\SwiftGet-3.0.0-x64-setup.exe` and `dist\SwiftGet-3.0.0-x64-portable.zip`.
-Visual Studio is not needed. Options: `-Arch arm64`, `-Test` (run the tests first), `-NoVideoTools`.
+- **`Build SwiftGet.cmd`** builds SwiftGet, updates your portable test folder, and makes
+  `dist\SwiftGet-3.0.0-x64-portable.zip` and `dist\SwiftGet-3.0.0-x64-setup.exe`.
+- **`Apply patch.cmd`** builds SwiftGet and only updates the portable folder.
 
-## Update a portable copy
+Both run `Build-SwiftGet.ps1` (its options are at the top of the file). It finds the portable folder by itself when it is
+inside one, otherwise it asks once and remembers. Settings, the download list and the video tools stay, and nothing changes
+when the build fails. It offers to install the .NET 10 SDK and NSIS when they are missing; Visual Studio is not needed.
+What it prints is also in `build-log.txt`.
 
-Double-click **`Update portable.cmd`**: it builds this version and copies it over a portable folder (it asks which one, and
-remembers it). The `data` folder with the settings and the download list stays as it is.
+`python tools/check_xaml.py` checks the windows' XAML against the code on any system.
 
 ## If SwiftGet does not start
 
-Double-click **`Troubleshoot.cmd`**. It closes any SwiftGet left running (also invisible ones), starts the one in
-`out\`, waits 20 seconds and writes `troubleshoot-report.txt` with the exit code, the new lines of `errors.log`
-(including a check of each part of the main window when its XAML fails to load) and any crash Windows recorded.
+Double-click **`Troubleshoot SwiftGet.cmd`** in the portable folder (it is also in `tools/portable`; put its two files next
+to `SwiftGet.exe`). It closes any SwiftGet left running, starts this one, waits 20 seconds and writes
+`troubleshoot-report.txt` with the exit code, the new lines of `errors.log` and any crash Windows recorded.
 
 ## Build
 
@@ -219,7 +220,7 @@ src/SwiftGet.Presentation   view models for every window and dialog (plain .NET,
 src/SwiftGet.App            the WinUI 3 app: XAML, controls, dialogs, Windows services
 src/SwiftGet.Cli            swiftget-cli.exe: the console tool and MCP server
 src/SwiftGet.Torrents       torrents on MonoTorrent (behind the core's ITorrentEngine)
-tests/SwiftGet.Tests        79 tests against real local web and FTP servers, yt-dlp and the console tool as a process
+tests/SwiftGet.Tests        81 tests against real local web and FTP servers, yt-dlp and the console tool as a process
 installer/, tools/          the NSIS installer script and its builder
 extension/                  the browser extension (Chromium and Firefox), shipped next to SwiftGet.exe
 ```

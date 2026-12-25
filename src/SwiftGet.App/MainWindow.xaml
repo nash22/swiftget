@@ -6,7 +6,7 @@
     xmlns:controls="using:SwiftGet.App.Controls"
     xmlns:vm="using:SwiftGet.Presentation">
 
-    <Grid x:Name="Root" Background="{ThemeResource ClassicWindowBrush}">
+    <Grid x:Name="Root" KeyboardAcceleratorPlacementMode="Hidden" Background="{ThemeResource ClassicWindowBrush}">
         <Grid.KeyboardAccelerators>
             <KeyboardAccelerator Modifiers="Control" Key="N" Invoked="AddUrl_Invoked" />
             <KeyboardAccelerator Modifiers="Control" Key="L" Invoked="Limiter_Invoked" />
@@ -247,7 +247,7 @@
                             <TreeViewItem ItemsSource="{x:Bind Children}" IsExpanded="{x:Bind IsExpanded, Mode=TwoWay}"
                                           MinHeight="24" Height="24" Padding="0" Margin="0" CornerRadius="0" FontSize="12.5">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <FontIcon Glyph="{x:Bind Glyph}" FontSize="14" Foreground="{x:Bind controls:UiBrushes.Get(Color)}" />
+                                    <FontIcon Glyph="{x:Bind Glyph}" FontSize="14" Foreground="{x:Bind controls:UiBrushes.Icon(Color)}" />
                                     <TextBlock Text="{x:Bind Name, Mode=OneWay}" FontSize="12.5" VerticalAlignment="Center" />
                                 </StackPanel>
                             </TreeViewItem>
@@ -321,12 +321,12 @@
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
                                             <FontIcon Glyph="{x:Bind IconGlyph, Mode=OneWay}" FontSize="14" VerticalAlignment="Center"
-                                                      Foreground="{x:Bind controls:UiBrushes.Get(IconColor), Mode=OneWay}" />
+                                                      Foreground="{x:Bind controls:UiBrushes.Icon(IconColor), Mode=OneWay}" />
                                             <TextBlock Grid.Column="1" Style="{StaticResource CellTextStyle}" Margin="0,0,8,0"
                                                        Text="{x:Bind FileName, Mode=OneWay}" />
                                         </Grid>
                                         <FontIcon Glyph="{x:Bind QGlyph, Mode=OneWay}" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                  Foreground="{x:Bind controls:UiBrushes.Get(QColor), Mode=OneWay}" />
+                                                  Foreground="{x:Bind controls:UiBrushes.Icon(QColor), Mode=OneWay}" />
                                         <TextBlock Style="{StaticResource CellTextStyle}" HorizontalAlignment="Right" TextAlignment="Right"
                                                    Text="{x:Bind SizeText, Mode=OneWay}" />
                                         <TextBlock Style="{StaticResource CellTextStyle}" Text="{x:Bind StatusText, Mode=OneWay}"

@@ -168,6 +168,12 @@ public sealed partial class MainWindow : Window
         var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
         int w = Math.Min((int)(width * Scale), area.Width);
         int h = Math.Min((int)(height * Scale), area.Height);
+        if (AppWindow.Presenter is OverlappedPresenter p)
+        {
+            // Small enough for a laptop, large enough for the biggest dialog (dialogs live inside the window).
+            p.PreferredMinimumWidth = Math.Min((int)(900 * Scale), area.Width);
+            p.PreferredMinimumHeight = Math.Min((int)(700 * Scale), area.Height);
+        }
         AppWindow.MoveAndResize(new RectInt32(area.X + (area.Width - w) / 2, area.Y + (area.Height - h) / 2, w, h));
     }
 

@@ -43,6 +43,7 @@ public sealed class AddTorrentViewModel : ObservableObject
     {
         _mgr = mgr;
         _source = source.Trim();
+        _name = NameFromMagnet(_source);
         _folder = mgr.Settings.DownloadRoot;
         _seedRatio = mgr.Settings.TorrentSeedRatio;
         Queues = mgr.Queues.Select(q => new QueueOption(q.Id, q.Name)).ToList();
@@ -53,7 +54,39 @@ public sealed class AddTorrentViewModel : ObservableObject
         if (mgr.TorrentEngine is null) _status = "Torrent support is not available in this build.";
     }
 
-    public string Source { get => _source; set { if (Set(ref _source, value.Trim())) LoadCommand.Refresh(); } }
+    public string Source
+    {
+        get => _source;
+        set
+        {
+            if (!Set(ref _source, value.Trim())) return;
+            _cts?.Cancel();
+            // Another link: the files shown belong to the old one, so they must not be downloaded for this one.
+            if (_meta is not null)
+            {
+                Clear();
+                StatusText = "Press Read to see the files of this torrent.";
+            }
+            Name = NameFromMagnet(_source);
+            LoadCommand.Refresh();
+        }
+    }
+
+    private void Clear()
+    {
+        foreach (var f in Files) f.Changed -= UpdateSelection;
+        Files.Clear();
+        _meta = null;
+        UpdateSelection();
+    }
+
+    /// <summary>The name a magnet link carries (dn=), shown until the torrent itself has been read.</summary>
+    public static string NameFromMagnet(string link)
+    {
+        if (!link.StartsWith("magnet:?", StringComparison.OrdinalIgnoreCase)) return "";
+        var dn = link[8..].Split('&').FirstOrDefault(p => p.StartsWith("dn=", StringComparison.OrdinalIgnoreCase));
+        return dn is null ? "" : Uri.UnescapeDataString(dn[3..].Replace('+', ' ')).Trim();
+    }
     public string Name { get => _name; private set => Set(ref _name, value); }
     public string StatusText { get => _status; private set => Set(ref _status, value); }
     public bool IsLoading
@@ -64,7 +97,7 @@ public sealed class AddTorrentViewModel : ObservableObject
     public ObservableCollection<TorrentFileRow> Files { get; } = new();
     public string Folder { get => _folder; set { if (Set(ref _folder, value)) Raise(nameof(CanDownload)); } }
     /// <summary>Seed until uploaded = this × size; 0 = stop when done.</summary>
-    public double SeedRatio { get => _seedRatio; set => Set(ref _seedRatio, double.IsNaN(value) ? 0 : Math.Clamp(Math.Round(value, 1), 0, 100)); }
+    public double SeedRatio { get => _seedRatio; set => SetNumber(ref _seedRatio, value, 0, 100, 1); }
     public IReadOnlyList<QueueOption> Queues { get; }
     public QueueOption Queue { get => _queue; set => Set(ref _queue, value); }
     public string SelectionText { get => _selectionText; private set => Set(ref _selectionText, value); }
@@ -86,16 +119,16 @@ public sealed class AddTorrentViewModel : ObservableObject
     {
         if (_mgr.TorrentEngine is not { } engine) return;
         _cts?.Cancel();
-        _cts = new CancellationTokenSource();
+        var cts = _cts = new CancellationTokenSource();
         IsLoading = true;
         StatusText = Source.StartsWith("magnet:", StringComparison.OrdinalIgnoreCase)
             ? "Asking peers for the list of files (this can take a minute)..." : "Reading the torrent...";
-        foreach (var f in Files) f.Changed -= UpdateSelection;
-        Files.Clear();
-        _meta = null;
+        Clear();
         try
         {
-            _meta = await engine.ReadAsync(Source, _cts.Token);
+            var meta = await engine.ReadAsync(Source, cts.Token);
+            cts.Token.ThrowIfCancellationRequested(); // the link changed meanwhile
+            _meta = meta;
             Name = _meta.Name;
             foreach (var f in _meta.Files)
             {
@@ -105,14 +138,15 @@ public sealed class AddTorrentViewModel : ObservableObject
             }
             StatusText = $"{_meta.Files.Count} file{(_meta.Files.Count == 1 ? "" : "s")}, {Format.Size(_meta.TotalSize)}";
         }
-        catch (OperationCanceledException) { StatusText = "Stopped."; }
+        catch (OperationCanceledException) { if (cts == _cts) StatusText = "Stopped. Press Read to try again."; }
+        catch (Exception) when (cts != _cts) { } // a newer read has taken over
         catch (Exception e) when (e is not OutOfMemoryException)
         {
             StatusText = e is DownloadException d ? d.Message : "Could not read the torrent: " + e.Message;
         }
         finally
         {
-            IsLoading = false;
+            if (cts == _cts) IsLoading = false;
         }
         UpdateSelection();
     }
