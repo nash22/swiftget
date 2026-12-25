@@ -214,7 +214,7 @@ src/SwiftGet.Presentation   view models for every window and dialog (plain .NET,
 src/SwiftGet.App            the WinUI 3 app: XAML, controls, dialogs, Windows services
 src/SwiftGet.Cli            swiftget-cli.exe: the console tool and MCP server
 src/SwiftGet.Torrents       torrents on MonoTorrent (behind the core's ITorrentEngine)
-tests/SwiftGet.Tests        78 tests against real local web and FTP servers, yt-dlp and the console tool as a process
+tests/SwiftGet.Tests        79 tests against real local web and FTP servers, yt-dlp and the console tool as a process
 installer/, tools/          the NSIS installer script and its builder
 extension/                  the browser extension (Chromium and Firefox), shipped next to SwiftGet.exe
 ```

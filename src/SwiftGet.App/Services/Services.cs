@@ -85,7 +85,7 @@ public sealed class DialogService(MainWindow window, DownloadManager manager, IS
         try
         {
             dialog.XamlRoot = await RootAsync();
-            dialog.RequestedTheme = ElementTheme.Light;
+            dialog.RequestedTheme = Controls.UiBrushes.Dark ? ElementTheme.Dark : ElementTheme.Light;
             return await dialog.ShowAsync();
         }
         finally

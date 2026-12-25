@@ -503,9 +503,29 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         await AddAsync(url.Trim(), null);
     }
 
-    /// <summary>Shows "Download File Info" for an address (also used by the browser integration later).</summary>
+    /// <summary>
+    /// Addresses whose dialog is open or waiting for its turn, with the File Info model once there is one. The same link
+    /// often arrives twice (clipboard monitoring and Add URL, or the browser); it must not get a second dialog.
+    /// </summary>
+    private readonly Dictionary<string, AddDownloadViewModel?> _asking = new(StringComparer.Ordinal);
+
+    /// <summary>Shows "Download File Info" for an address, once, however many times the address arrives meanwhile.</summary>
     public async Task AddAsync(string url, string? referrer, string? cookies = null, string? fileName = null,
         string? directory = null, long fileSize = -1)
+    {
+        var key = DownloadManager.UrlKey(url);
+        if (_asking.TryGetValue(key, out var open))
+        {
+            open?.Adopt(referrer, cookies);
+            return;
+        }
+        _asking[key] = null;
+        try { await AskAndAddAsync(key, url, referrer, cookies, fileName, directory, fileSize); }
+        finally { _asking.Remove(key); }
+    }
+
+    private async Task AskAndAddAsync(string key, string url, string? referrer, string? cookies, string? fileName,
+        string? directory, long fileSize)
     {
         // Magnet links, .torrent files and .torrent addresses open "Add torrent".
         if (_mgr.TorrentEngine is not null && AddTorrentViewModel.IsTorrentSource(url) && fileName is null)
@@ -526,6 +546,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             return;
         }
         var vm = new AddDownloadViewModel(_mgr, url, referrer, cookies, fileName, directory, fileSize);
+        _asking[key] = vm;
         var probe = vm.ProbeAsync();
         var mode = await _dialogs.ShowFileInfoAsync(vm);
         vm.CancelProbe();

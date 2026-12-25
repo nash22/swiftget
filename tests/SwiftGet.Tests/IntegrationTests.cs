@@ -267,6 +267,49 @@ public static class IntegrationTests
     }
 
     [Test]
+    public static async Task SameLinkTwiceOpensOneDialog()
+    {
+        var (mgr, dir) = EngineTests.NewManager();
+        using var _ = dir;
+        await using var __ = mgr;
+        int opened = 0;
+        var answers = new Queue<TaskCompletionSource<AddMode?>>();
+        var dialogs = new FakeDialogs();
+        dialogs.FileInfo = _ => { opened++; var t = new TaskCompletionSource<AddMode?>(); answers.Enqueue(t); return t.Task; };
+        var ui = new QueueDispatcher();
+        var vm = new MainViewModel(mgr, ui, dialogs, new FakeShell());
+        const string link = "https://files.invalid/Movies/Big%20Film.mkv";
+
+        vm.OnClipboardText(link);                                                            // copied in the browser
+        var fromBrowser = vm.AddFromBrowserAsync("https://FILES.invalid/Movies/Big Film.mkv", // and caught by the extension
+            "https://files.invalid/Movies/", "session=1", null, -1, silent: false);
+        dialogs.UrlAnswer = link;
+        vm.AddUrlCommand.Execute(null);                                                      // and pasted into Add URL
+        Assert.Equal(1, opened, "one dialog for one link");
+        Assert.True(fromBrowser.IsCompleted, "the repeat does not wait for a dialog of its own");
+        Assert.Equal("session=1", dialogs.LastFileInfo!.Cookies, "the browser's cookies are kept");
+
+        var other = vm.AddAsync("https://files.invalid/Movies/Other.mkv", null);
+        Assert.Equal(2, opened, "another link still gets its dialog");
+
+        answers.Dequeue().SetResult(AddMode.Later);
+        await Assert.Eventually(() => mgr.Items.Count == 1, "added once", 20, ui.Drain);
+        answers.Dequeue().SetResult(null);
+        await other;
+        Assert.Equal(2, opened, "no dialog left over after the download was added");
+        Assert.Equal("https://files.invalid/Movies/", mgr.Items[0].Referrer);
+
+        // Once the dialog is gone, adding the link again on purpose asks again (with the "already in the list" note).
+        for (int i = 0; i < 100 && opened == 2; i++) { ui.Drain(); var again = vm.AddAsync(link, null); await Task.Delay(50); }
+        Assert.Equal(3, opened);
+        Assert.True(dialogs.LastFileInfo!.HasDuplicate, "duplicate note");
+        answers.Dequeue().SetResult(null);
+        vm.OnClipboardText("https://files.invalid/Movies/Big%20Film.mkv ");
+        vm.OnClipboardText("https://files.invalid/Movies/Big Film.mkv");
+        Assert.Equal(3, opened, "a copied link that is already in the list opens nothing");
+    }
+
+    [Test]
     public static async Task CommandLineAddsDownloads()
     {
         var (mgr, dir) = EngineTests.NewManager();

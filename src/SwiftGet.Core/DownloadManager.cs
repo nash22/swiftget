@@ -124,10 +124,15 @@ public sealed class DownloadManager : IAsyncDisposable
     public DownloadItem? Get(string id) { lock (_gate) return _items.FirstOrDefault(i => i.Id == id); }
     public DownloadQueue? GetQueue(string id) { lock (_gate) return _queues.FirstOrDefault(q => q.Id == id); }
 
+    /// <summary>The download with this address, however it is written ("Big%20Film" and "Big Film" are the same).</summary>
     public DownloadItem? FindByUrl(string url)
     {
-        lock (_gate) return _items.FirstOrDefault(i => string.Equals(i.Url, url, StringComparison.Ordinal));
+        var key = UrlKey(url);
+        lock (_gate) return _items.FirstOrDefault(i => string.Equals(UrlKey(i.Url), key, StringComparison.Ordinal));
     }
+
+    /// <summary>One spelling per address, for comparing.</summary>
+    public static string UrlKey(string url) => Uri.TryCreate(url.Trim(), UriKind.Absolute, out var u) ? u.AbsoluteUri : url.Trim();
 
     public int RunningCount { get { lock (_gate) return _running.Count; } }
 

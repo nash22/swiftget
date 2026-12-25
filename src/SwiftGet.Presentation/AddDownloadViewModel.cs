@@ -53,8 +53,8 @@ public sealed class AddDownloadViewModel : ObservableObject
     }
 
     private readonly string? _fixedFolder;
-    public string? Cookies { get; }
-    public string? Referrer { get; }
+    public string? Cookies { get; private set; }
+    public string? Referrer { get; private set; }
     public IReadOnlyList<string> CategoryNames { get; }
     public IReadOnlyList<QueueOption> Queues { get; }
 
@@ -156,6 +156,20 @@ public sealed class AddDownloadViewModel : ObservableObject
     }
 
     public void CancelProbe() => _cts.Cancel();
+
+    /// <summary>
+    /// The same link arrived again while this dialog is open or waiting, usually from the clipboard first and the browser
+    /// second. The browser also knows the page and the cookies, which a site with a login needs: keep them.
+    /// </summary>
+    public void Adopt(string? referrer, string? cookies)
+    {
+        bool more = Cookies is null && !string.IsNullOrWhiteSpace(cookies);
+        if (Referrer is null && !string.IsNullOrWhiteSpace(referrer)) Referrer = referrer;
+        if (!more) return;
+        Cookies = cookies;
+        // Without its cookies the site may have answered with a login page or an error: ask again.
+        if (!_cts.IsCancellationRequested) _ = ProbeAsync();
+    }
 
     /// <summary>Adds the download. Remembers the folder for the category when asked.</summary>
     public DownloadItem Commit(AddMode mode)
