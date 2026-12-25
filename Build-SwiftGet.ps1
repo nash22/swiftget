@@ -22,7 +22,7 @@ param(
     [ValidateSet('x64', 'arm64')] [string] $Arch,
     [switch] $Test,
     [switch] $NoVideoTools,
-    [string] $Version = '3.1.0'
+    [string] $Version = '3.1.1'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -221,7 +221,7 @@ try {
         Step 'Updating the portable folder'
         Close-SwiftGet $dir
         Copy-Item (Join-Path $stage '*') $dir -Recurse -Force   # deletes nothing: data and Tools stay
-        Copy-Item (Join-Path (Join-Path (Join-Path $work 'tools') 'portable') '*') $dir -Force   # the troubleshooter
+        Copy-Item (Join-Path (Join-Path (Join-Path $work 'tools') 'portable') '*') $dir -Recurse -Force   # the troubleshooter and "Window test"
         foreach ($n in 'SwiftGet.dll', 'SwiftGet.Core.dll', 'SwiftGet.Presentation.dll') {
             if ((Get-FileHash (Join-Path $stage $n)).Hash -ne (Get-FileHash (Join-Path $dir $n)).Hash) { throw "$n was not updated. Exit SwiftGet and run this again." }
         }
@@ -237,9 +237,9 @@ try {
         $zipOut = Join-Path $dist "SwiftGet-$Version-$Arch-portable.zip"
         if (Test-Path $zipOut) { Remove-Item $zipOut }
         New-Item -ItemType File (Join-Path $stage 'portable') | Out-Null
-        $helpers = @(Get-ChildItem (Join-Path $work 'tools\portable') -File | ForEach-Object { Copy-Item $_.FullName $stage -PassThru })
+        $helpers = @(Get-ChildItem (Join-Path $work 'tools\portable') | ForEach-Object { Copy-Item $_.FullName $stage -Recurse; Join-Path $stage $_.Name })
         Compress-Archive (Join-Path $stage '*') $zipOut
-        $helpers | Remove-Item
+        $helpers | Remove-Item -Recurse
         Remove-Item (Join-Path $stage 'portable')
         Say "  $zipOut" 'Green'
 

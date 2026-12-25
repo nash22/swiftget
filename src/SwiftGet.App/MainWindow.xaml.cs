@@ -26,7 +26,8 @@ public sealed partial class MainWindow : Window
     private AppPipeServer? _pipe;
     private LocalApiServer? _api;
 
-    public MainWindow(DownloadManager mgr, LaunchCommand startup)
+    /// <param name="test">For the window test: no tray icon, browsers, clipboard or API, so it does not meddle with a SwiftGet in use.</param>
+    public MainWindow(DownloadManager mgr, LaunchCommand startup, bool test = false)
     {
         _mgr = mgr;
         _dialogs = new DialogService(this, mgr, _shell);
@@ -61,6 +62,7 @@ public sealed partial class MainWindow : Window
         Vm.Columns.WidthsChanged += UpdateListWidth;
         AppWindow.Closing += OnClosing;
 
+        if (test) return;
         StartIntegration();
         if (startup.HasWork || startup.Problems.Count > 0)
             DispatcherQueue.TryEnqueue(() => _ = Vm.RunCommandAsync(startup));
@@ -155,6 +157,7 @@ public sealed partial class MainWindow : Window
     }
 
     public MainViewModel Vm { get; }
+    internal DialogService Dialogs => _dialogs;
 
     // ------------------------------------------------------------------ window
 
@@ -425,10 +428,12 @@ public sealed partial class MainWindow : Window
 
     private void DataFolder_Click(object sender, RoutedEventArgs e) => _shell.ShowInFolder(_mgr.Store.DataDir);
 
-    private async void About_Click(object sender, RoutedEventArgs e)
+    private async void About_Click(object sender, RoutedEventArgs e) => await ShowAboutAsync();
+
+    internal Task ShowAboutAsync()
     {
         var version = typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "";
-        await _dialogs.ShowMessageAsync("About SwiftGet",
+        return _dialogs.ShowMessageAsync("About SwiftGet",
             $"SwiftGet {version}\nA download manager for Windows.\n\nData folder:\n{_mgr.Store.DataDir}");
     }
 }

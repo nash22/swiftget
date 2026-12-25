@@ -148,7 +148,7 @@ For Claude Desktop, add to `claude_desktop_config.json`:
 
 ## Step 5: installer, Start with Windows, file types, dark mode
 
-- **SwiftGet-3.1.0-x64-setup.exe** (and ARM64): installs for the current user, no administrator rights, into
+- **SwiftGet-3.1.1-x64-setup.exe** (and ARM64): installs for the current user, no administrator rights, into
   `%LOCALAPPDATA%\Programs\SwiftGet`, the same place as SwiftGet 2, which it replaces (settings of SwiftGet 2 stay in
   `%APPDATA%\SwiftGet`; SwiftGet 3 starts with its own list). Parts: the app and swiftget-cli, the video tools
   (yt-dlp and ffmpeg), a desktop shortcut, .torrent files and magnet links, Start with Windows. A running SwiftGet
@@ -176,7 +176,7 @@ For Claude Desktop, add to `claude_desktop_config.json`:
 ## Build it (one step, on Windows)
 
 - **`Build SwiftGet.cmd`** builds SwiftGet, updates your portable test folder, and makes
-  `dist\SwiftGet-3.1.0-x64-portable.zip` and `dist\SwiftGet-3.1.0-x64-setup.exe`.
+  `dist\SwiftGet-3.1.1-x64-portable.zip` and `dist\SwiftGet-3.1.1-x64-setup.exe`.
 - **`Apply patch.cmd`** builds SwiftGet and only updates the portable folder.
 
 Both run `Build-SwiftGet.ps1` (its options are at the top of the file). It finds the portable folder by itself when it is
@@ -185,6 +185,13 @@ when the build fails. It offers to install the .NET 10 SDK and NSIS when they ar
 What it prints is also in `build-log.txt`.
 
 `python tools/check_xaml.py` checks the windows' XAML against the code on any system.
+
+## Test every window
+
+Double-click **`Window test\Test all windows.cmd`** in the portable folder. SwiftGet opens each of its windows and menus with
+made-up downloads, light and dark, saves a picture of each, and reports errors, crashes, controls that cover each other
+or stick out, and windows that do not fit on the screen. `Report.html` shows everything; `Window test result.zip` has it in one
+file. It has its own temporary data and uses no network, so the list, settings and a running SwiftGet are left alone.
 
 ## If SwiftGet does not start
 
@@ -213,7 +220,7 @@ For ARM64 PCs use `-r win-arm64 -p:Platform=ARM64`. The console tool goes into t
 The installer needs NSIS 3 (`winget install NSIS.NSIS` or `choco install nsis`):
 
 ```powershell
-python tools/build_installer.py --stage out/SwiftGet --version 3.1.0 --arch x64 --out dist/SwiftGet-3.1.0-x64-setup.exe
+python tools/build_installer.py --stage out/SwiftGet --version 3.1.1 --arch x64 --out dist/SwiftGet-3.1.1-x64-setup.exe
 ```
 
 The GitHub workflow in `.github/workflows/windows.yml` runs the tests on Windows and Linux, builds x64 and ARM64
@@ -235,7 +242,7 @@ src/SwiftGet.Presentation   view models for every window and dialog (plain .NET,
 src/SwiftGet.App            the WinUI 3 app: XAML, controls, dialogs, Windows services
 src/SwiftGet.Cli            swiftget-cli.exe: the console tool and MCP server
 src/SwiftGet.Torrents       torrents on MonoTorrent (behind the core's ITorrentEngine)
-tests/SwiftGet.Tests        91 tests against real local web and FTP servers, yt-dlp and the console tool as a process
+tests/SwiftGet.Tests        96 tests against real local web and FTP servers, yt-dlp and the console tool as a process
 installer/, tools/          the NSIS installer script and its builder
 extension/                  the browser extension (Chromium and Firefox), shipped next to SwiftGet.exe
 ```

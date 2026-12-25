@@ -90,6 +90,9 @@ public sealed class DialogService(MainWindow window, DownloadManager manager, IS
 
     public void Attach(MainViewModel main) => _main = main;
 
+    /// <summary>Every open dialog and progress window (for the window test).</summary>
+    internal IEnumerable<Window> Windows => _open.Concat<Window>(_progressWindows.Values);
+
     private Task<ContentDialogResult> ShowAsync(DialogPage page, bool modal = false) => OpenWindow(page, modal).Result;
 
     private DialogWindow OpenWindow(DialogPage page, bool modal)
@@ -135,7 +138,8 @@ public sealed class DialogService(MainWindow window, DownloadManager manager, IS
         fields.Children.Add(password);
         fields.Children.Add(remember);
         var use = new CheckBox { Content = "Use a login" };
-        use.Click += (_, _) => fields.Visibility = use.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        use.Checked += (_, _) => fields.Visibility = Visibility.Visible;
+        use.Unchecked += (_, _) => fields.Visibility = Visibility.Collapsed;
         var page = new DialogPage
         {
             Title = "Enter new address to download",

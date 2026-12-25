@@ -18,8 +18,8 @@ public partial class App : Application
         TaskScheduler.UnobservedTaskException += (_, e) => { CrashLog.Write(e.Exception); e.SetObserved(); };
         try
         {
-            _store = new Store(AppPaths.DataDirectory());
-            CrashLog.Folder = _store.DataDir;
+            _store = new Store(WindowTest?.DataDir ?? AppPaths.DataDirectory());
+            CrashLog.Folder = WindowTest?.Folder ?? _store.DataDir;
             _settings = _store.LoadSettings();
             InitializeComponent();
         }
@@ -63,6 +63,9 @@ public partial class App : Application
     /// <summary>The command line of this launch (set by Program.Main).</summary>
     public static LaunchCommand StartupCommand { get; set; } = LaunchCommand.Parse([]);
 
+    /// <summary>Set when this SwiftGet only tests its windows (see Program.Main).</summary>
+    public static Presentation.WindowTestRequest? WindowTest { get; set; }
+
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         try
@@ -95,6 +98,17 @@ public partial class App : Application
 
     private void Launch()
     {
+        if (WindowTest is { } test)
+        {
+            // Made-up downloads that never run: the manager is not started.
+            Manager = new DownloadManager(_store, _settings, new Presentation.SampleSite()) { TorrentEngine = new Presentation.SampleTorrents() };
+            Manager.Load();
+            Presentation.SampleData.MakeBusy(Manager);
+            _window = new MainWindow(Manager, StartupCommand, test: true);
+            _window.Activate();
+            _ = new Services.WindowTest(_window, Manager, _window.Dialogs, test).RunAsync();
+            return;
+        }
         var store = _store;
         var settings = _settings;
         Manager = new DownloadManager(store, settings);
@@ -127,6 +141,7 @@ public partial class App : Application
 internal static partial class CrashLog
 {
     public static string? Folder { get; set; }
+    public static event Action<Exception>? Written;
 
     /// <summary>
     /// SwiftGet cannot start: writes errors.log, tells the user why in a message box, and ends the process, so no
@@ -135,6 +150,12 @@ internal static partial class CrashLog
     public static void Fatal(Exception e, string stage, string? extra = null)
     {
         Write(e);
+        if (App.WindowTest is { } test)
+        {
+            // Nobody is there to close a message box.
+            test.Log("FATAL", 0, "while " + stage, "", $"{e.GetType().Name}: {e.Message} {extra}");
+            Environment.Exit(1);
+        }
         var log = Path.Combine(Folder ?? AppContext.BaseDirectory, "errors.log");
         var inner = e;
         while (inner.InnerException is not null && inner is System.Reflection.TargetInvocationException or TypeInitializationException)
@@ -165,6 +186,7 @@ internal static partial class CrashLog
 
     public static void Write(Exception e)
     {
+        Written?.Invoke(e);
         try
         {
             var dir = Folder ?? AppContext.BaseDirectory;

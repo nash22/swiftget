@@ -9,11 +9,12 @@ using SwiftGet.Core.Storage;
 namespace SwiftGet.App;
 
 /// <summary>
-/// Entry point. SwiftGet.exe has three jobs:
+/// Entry point. SwiftGet.exe has these jobs:
 /// <list type="number">
 /// <item>Started by a browser: it is the native host for the extension (no window; see <see cref="NativeHost"/>).</item>
 /// <item>Started while SwiftGet already runs: it hands its command line (links, IDM-style switches) to the running
 /// SwiftGet and exits, so two copies never write the same download list.</item>
+/// <item>"--window-test": it opens its own windows with made-up downloads and takes pictures, beside a running SwiftGet.</item>
 /// <item>Otherwise: it starts the app.</item>
 /// </list>
 /// </summary>
@@ -25,6 +26,16 @@ public static partial class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        if (Presentation.WindowTestRequest.Parse(args) is { } test)
+        {
+            Directory.CreateDirectory(test.Folder);
+            Presentation.SampleData.Prepare(test.DataDir, test.Dark);
+            CrashLog.Folder = test.Folder;
+            App.WindowTest = test;
+            WinRT.ComWrappersSupport.InitializeComWrappers();
+            return StartApp();
+        }
+
         var command = LaunchCommand.Parse(args);
         if (command.HostMode) return RunNativeHost();
 
@@ -42,7 +53,11 @@ public static partial class Program
         App.StartupCommand = command;
         // Held while the app runs, so the installer can tell that SwiftGet is open (same name as SwiftGet 2).
         _running = new Mutex(false, "SwiftGetRunning");
+        return StartApp();
+    }
 
+    private static int StartApp()
+    {
         if (!File.Exists(Path.Combine(AppContext.BaseDirectory, "SwiftGet.pri"))
             && !File.Exists(Path.Combine(AppContext.BaseDirectory, "resources.pri")))
         {
