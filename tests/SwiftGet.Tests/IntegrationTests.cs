@@ -222,7 +222,7 @@ public static class IntegrationTests
         Assert.Equal("session=abc", item.Cookies);
         Assert.Equal("https://site.org/page", item.Referrer);
         Assert.Equal("2.93 KB", dialogs.LastFileInfo!.SizeText, "size shown");
-        Assert.True(shown >= 1, "window brought forward");
+        Assert.Equal(0, shown, "only the dialog opens; the main window stays where it is");
 
         var video = await host.HandleAsync(new JsonObject { ["type"] = "video", ["url"] = "https://v.org/watch" });
         Assert.False(AppPipe.IsOk(video), "no yt-dlp, no video");
@@ -243,7 +243,7 @@ public static class IntegrationTests
 
         vm.OnClipboardText("  https://files.invalid/files/tool.msi  ");
         Assert.Equal("https://files.invalid/files/tool.msi", dialogs.LastFileInfo?.Url, "dialog for a file link");
-        Assert.Equal(1, shown, "window shown");
+        Assert.Equal(0, shown, "the main window stays where it is");
         dialogs.LastFileInfo = null;
         vm.OnClipboardText("https://files.invalid/files/tool.msi");
         Assert.True(dialogs.LastFileInfo is null, "same text twice: once");

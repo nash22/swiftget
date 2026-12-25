@@ -2,6 +2,27 @@
 // video's top-right corner) is remembered per site.
 (() => {
   "use strict";
+  // "Download all links with SwiftGet": every link and media address of this page (and of the frames of the same site).
+  if (window.top === window && !window.__swiftgetLinks) {
+    window.__swiftgetLinks = true;
+    chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+      if (msg.type !== "collect-links") return false;
+      const found = new Set();
+      const visit = (doc) => {
+        for (const el of doc.querySelectorAll("a[href], area[href], video[src], audio[src], source[src]")) {
+          const url = el.href || el.src;
+          if (typeof url === "string" && /^(https?|ftps?):/i.test(url) && url.length < 4096) found.add(url.split("#")[0]);
+        }
+        for (const f of doc.querySelectorAll("iframe, frame")) {
+          try { if (f.contentDocument) visit(f.contentDocument); } catch (e) { /* another site */ }
+        }
+      };
+      visit(document);
+      found.delete(location.href.split("#")[0]);
+      reply({links: [...found].slice(0, 10000)});
+      return false;
+    });
+  }
   if (window.top !== window || window.__swiftgetButton) return;
   window.__swiftgetButton = true;
   const site = location.hostname;

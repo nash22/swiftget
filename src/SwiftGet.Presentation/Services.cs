@@ -6,11 +6,14 @@ public interface IUiDispatcher
     void Post(Action action);
 }
 
+/// <summary>What "Add URL" returns: the address and, when "Use a login" is ticked, the login.</summary>
+public sealed record UrlRequest(string Url, Core.Models.Login? Login = null, bool RememberLogin = false);
+
 /// <summary>What the view models ask of the window: dialogs, pickers and the shell.</summary>
 public interface IDialogService
 {
     /// <summary>"Enter new address to download". Null when cancelled.</summary>
-    Task<string?> AskUrlAsync(string? suggested);
+    Task<UrlRequest?> AskUrlAsync(string? suggested);
 
     /// <summary>The "Download File Info" dialog. Returns the button pressed, or null when cancelled.</summary>
     Task<Core.AddMode?> ShowFileInfoAsync(AddDownloadViewModel vm);
@@ -29,6 +32,15 @@ public interface IDialogService
 
     /// <summary>"Download video". Returns the button pressed, or null when cancelled.</summary>
     Task<Core.AddMode?> ShowVideoAsync(AddVideoViewModel vm);
+
+    /// <summary>The Properties window of a download. True when OK was pressed.</summary>
+    Task<bool> ShowPropertiesAsync(PropertiesViewModel vm);
+
+    /// <summary>"Add batch download": numbered addresses. True when OK was pressed.</summary>
+    Task<bool> ShowBatchAsync(BatchViewModel vm);
+
+    /// <summary>Counts down before something drastic (shutting down). True = time is up or "Now", false = cancelled.</summary>
+    Task<bool> CountdownAsync(string title, string text, int seconds);
 
     Task ShowOptionsAsync(OptionsViewModel vm);
     Task ShowSchedulerAsync(SchedulerViewModel vm);
@@ -50,6 +62,8 @@ public interface IShellService
     void ShowInFolder(string path);
     Task<string?> GetClipboardTextAsync();
     void SetClipboardText(string text);
+    /// <summary>Sleep, hibernate or shut down (a queue's "when done").</summary>
+    void Power(Core.Models.QueueEndAction action);
 }
 
 /// <summary>Windows notifications (toasts). The text is plain; <c>path</c> adds "Open" and "Open folder" buttons.</summary>

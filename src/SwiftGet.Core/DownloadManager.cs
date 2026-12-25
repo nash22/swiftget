@@ -26,6 +26,9 @@ public sealed record AddRequest
     public string? Cookies { get; init; }
     public string? UserAgent { get; init; }
     public string? Checksum { get; init; }
+    public Login? Login { get; init; }
+    /// <summary>Start it, but keep it out of the list until <see cref="DownloadManager.RevealAsync"/>.</summary>
+    public bool Hidden { get; init; }
     /// <summary>From an earlier probe, so the list shows the size straight away; -1 = unknown.</summary>
     public long TotalBytes { get; init; } = -1;
     public AddMode Mode { get; init; } = AddMode.StartNow;
@@ -35,6 +38,20 @@ public sealed record AddRequest
     public List<int>? TorrentFiles { get; init; }
     /// <summary>-1 = the Options setting.</summary>
     public double SeedRatio { get; init; } = -1;
+}
+
+/// <summary>Changes to a download already in the list; null = leave as it is.</summary>
+public sealed record ItemChanges
+{
+    public string? Url { get; init; }
+    public string? Referrer { get; init; }
+    public string? FileName { get; init; }
+    public string? Directory { get; init; }
+    public string? Description { get; init; }
+    public string? Category { get; init; }
+    public string? QueueId { get; init; }
+    /// <summary>An empty user name removes the download's own login.</summary>
+    public Login? Login { get; init; }
 }
 
 /// <summary>
@@ -118,7 +135,7 @@ public sealed class DownloadManager : IAsyncDisposable
 
     public double TotalSpeed { get; private set; }
 
-    public IReadOnlyList<DownloadItem> Items { get { lock (_gate) return _items.ToList(); } }
+    public IReadOnlyList<DownloadItem> Items { get { lock (_gate) return _items.Where(i => !i.Hidden).ToList(); } }
     public IReadOnlyList<DownloadQueue> Queues { get { lock (_gate) return _queues.ToList(); } }
 
     public DownloadItem? Get(string id) { lock (_gate) return _items.FirstOrDefault(i => i.Id == id); }
@@ -128,7 +145,7 @@ public sealed class DownloadManager : IAsyncDisposable
     public DownloadItem? FindByUrl(string url)
     {
         var key = UrlKey(url);
-        lock (_gate) return _items.FirstOrDefault(i => string.Equals(UrlKey(i.Url), key, StringComparison.Ordinal));
+        lock (_gate) return _items.FirstOrDefault(i => !i.Hidden && string.Equals(UrlKey(i.Url), key, StringComparison.Ordinal));
     }
 
     /// <summary>One spelling per address, for comparing.</summary>
@@ -190,7 +207,7 @@ public sealed class DownloadManager : IAsyncDisposable
         {
             list = new DownloadList
             {
-                Items = _items.Select(i => i.CloneForSave()).ToList(),
+                Items = _items.Where(i => !i.Hidden).Select(i => i.CloneForSave()).ToList(),
                 Queues = _queues.ToList(),
             };
             _dirty = false;
@@ -213,6 +230,13 @@ public sealed class DownloadManager : IAsyncDisposable
             tasks = _running.Values.Select(r => r.Task).ToArray();
         }
         await Task.WhenAny(Task.WhenAll(tasks), Task.Delay(TimeSpan.FromSeconds(5))).ConfigureAwait(false);
+        List<DownloadItem> hidden;
+        lock (_gate)
+        {
+            hidden = _items.Where(i => i.Hidden).ToList();
+            foreach (var i in hidden) _items.Remove(i);
+        }
+        foreach (var i in hidden) DeleteFilesOf(i, finishedToo: true); // File Info was still open: nothing was asked for yet
         if (TorrentEngine is { } torrents)
         {
             // Saves the torrents' resume data; seeding stops until next time.
@@ -235,16 +259,49 @@ public sealed class DownloadManager : IAsyncDisposable
     // ------------------------------------------------------------------ adding
 
     /// <summary>Size, name and resume support of an address (http, https, ftp, ftps), without downloading it.</summary>
-    public Task<ProbeResult> ProbeAsync(string url, string? referrer = null, string? cookies = null, CancellationToken ct = default)
+    public Task<ProbeResult> ProbeAsync(string url, string? referrer = null, string? cookies = null, CancellationToken ct = default,
+        Login? login = null)
         => Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme is "ftp" or "ftps"
-            ? new FtpSource(new DownloadItem { Url = url }, FtpOptions).ProbeAsync(ct)
-            : Prober.ProbeAsync(_http, new RequestInfo(url, referrer, cookies, NullIfEmpty(Settings.UserAgent)), ct);
+            ? new FtpSource(new DownloadItem { Url = url }, FtpOptions, login ?? LoginFor(u)).ProbeAsync(ct)
+            : Prober.ProbeAsync(_http, new RequestInfo(url, referrer, cookies, NullIfEmpty(Settings.UserAgent),
+                login ?? (u is null ? null : LoginFor(u))), ct);
+
+    /// <summary>The login saved for a site in Options.</summary>
+    public Login? LoginFor(Uri u)
+    {
+        lock (_gate) return SiteLogin.Find(Settings.SiteLogins, u);
+    }
+
+    /// <summary>Saves a login for the site of an address, replacing the one it had.</summary>
+    public void RememberLogin(Uri u, Login login)
+    {
+        var site = u.IsDefaultPort || u.Port <= 0 ? u.Host : $"{u.Host}:{u.Port}";
+        lock (_gate)
+        {
+            Settings.SiteLogins.RemoveAll(l => SiteLogin.Normalize(l.Site).Equals(site, StringComparison.OrdinalIgnoreCase));
+            Settings.SiteLogins.Add(new SiteLogin { Site = site, User = login.User, Password = Secret.Protect(login.Password) });
+        }
+        try { SaveSettings(); } catch (IOException) { }
+    }
+
+    private Login? LoginOf(DownloadItem item)
+        => !string.IsNullOrEmpty(item.User) ? new Login(item.User, Secret.Reveal(item.Password))
+           : Uri.TryCreate(item.Url, UriKind.Absolute, out var u) ? LoginFor(u) : null;
 
     public DownloadItem Add(AddRequest r)
     {
         if (!Uri.TryCreate(r.Url.Trim(), UriKind.Absolute, out var uri)
             || !(uri.Scheme is "http" or "https" or "ftp" or "ftps" || (r.Kind == DownloadKind.Torrent && uri.Scheme is "magnet" or "file")))
             throw new ArgumentException("Not a valid http, https, ftp or ftps address", nameof(r));
+
+        var login = r.Login;
+        if (uri.Scheme is "http" or "https" && uri.UserInfo.Length > 0)
+        {
+            // https://user:password@host/… : keep the login encrypted, not in the address.
+            var parts = uri.UserInfo.Split(':', 2);
+            login ??= new Login(Uri.UnescapeDataString(parts[0]), parts.Length > 1 ? Uri.UnescapeDataString(parts[1]) : "");
+            uri = new UriBuilder(uri) { UserName = "", Password = "" }.Uri;
+        }
 
         var guessName = string.IsNullOrWhiteSpace(r.FileName) ? FileNames.FromUrl(uri) : FileNames.Sanitize(r.FileName);
         var category = string.IsNullOrWhiteSpace(r.Category) ? Categories.Detect(guessName) : r.Category!;
@@ -254,6 +311,9 @@ public sealed class DownloadManager : IAsyncDisposable
             Referrer = NullIfEmpty(r.Referrer),
             Cookies = NullIfEmpty(r.Cookies),
             UserAgent = NullIfEmpty(r.UserAgent) ?? NullIfEmpty(Settings.UserAgent),
+            User = NullIfEmpty(login?.User),
+            Password = string.IsNullOrWhiteSpace(login?.User) ? null : Secret.Protect(login.Password),
+            Hidden = r.Hidden,
             Category = category,
             Directory = string.IsNullOrWhiteSpace(r.Directory) ? Settings.FolderFor(category) : r.Directory!,
             Description = r.Description ?? "",
@@ -285,7 +345,7 @@ public sealed class DownloadManager : IAsyncDisposable
             _items.Add(item);
             _dirty = true;
         }
-        ItemAdded?.Invoke(item);
+        if (!r.Hidden) ItemAdded?.Invoke(item);
         Pump();
         return item;
     }
@@ -321,6 +381,8 @@ public sealed class DownloadManager : IAsyncDisposable
             if (ReferenceEquals(i, except) || string.IsNullOrEmpty(i.FileName)) continue;
             if (string.Equals(i.FullPath, path, cmp)) return true;
         }
+        foreach (var (id, target) in _moving)
+            if (id != except?.Id && string.Equals(target, path, cmp)) return true;
         return false;
     }
 
@@ -402,15 +464,176 @@ public sealed class DownloadManager : IAsyncDisposable
                 try { await te.RemoveAsync(item, deleteFiles).ConfigureAwait(false); }
                 catch (Exception e) when (e is not OutOfMemoryException) { }
             }
-            else if (!string.IsNullOrEmpty(item.FileName))
-            {
-                TryDelete(item.PartPath);
-                if (deleteFiles) TryDelete(item.FullPath);
-            }
+            else DeleteFilesOf(item, deleteFiles);
             ItemRemoved?.Invoke(item);
         }
         Pump();
         CheckQueuesFinished();
+    }
+
+    /// <summary>
+    /// Deletes the unfinished file, and the finished one when asked. While a download is unfinished a file under its final
+    /// name is not its own, so it is never touched.
+    /// </summary>
+    private static void DeleteFilesOf(DownloadItem item, bool finishedToo)
+    {
+        if (string.IsNullOrEmpty(item.FileName)) return;
+        TryDelete(item.PartPath);
+        if (finishedToo && item.IsFinished) TryDelete(item.FullPath);
+    }
+
+    /// <summary>
+    /// Changes a download: address (for example a fresh link when the old one expired; what is downloaded so far is kept when
+    /// the size is the same), login, name, folder, description, queue. A running download pauses for the moment it takes.
+    /// Throws IOException when its file cannot be moved; nothing is changed then.
+    /// </summary>
+    public async Task UpdateAsync(string id, ItemChanges c)
+    {
+        DownloadItem? item;
+        Task wait = Task.CompletedTask;
+        bool wasRunning = false, byHand = false;
+        Uri? uri = null;
+        if (c.Url is { } text && (!Uri.TryCreate(text.Trim(), UriKind.Absolute, out uri) || uri.Scheme is not ("http" or "https" or "ftp" or "ftps")))
+            throw new ArgumentException("Not a valid http, https, ftp or ftps address");
+        lock (_gate)
+        {
+            item = _items.FirstOrDefault(i => i.Id == id);
+            if (item is null) return;
+            bool address = uri is not null && UrlKey(item.Url) != uri.AbsoluteUri;
+            bool login = c.Login is not null && (c.Login.User != (item.User ?? "") || c.Login.Password != Secret.Reveal(item.Password));
+            bool place = Moves(item, c);
+            if (!address) uri = null;
+            if ((address || login || place) && _running.TryGetValue(id, out var r))
+            {
+                (wasRunning, byHand, wait) = (true, item.StartRequested, r.Task);
+                r.StatusAfterCancel = DownloadStatus.Stopped;
+                r.Cts.Cancel();
+            }
+        }
+        await wait.ConfigureAwait(false);
+
+        try
+        {
+            if (Moves(item, c)) await MoveAsync(item, c.Directory?.Trim() ?? item.Directory, c.FileName ?? item.FileName).ConfigureAwait(false);
+            lock (_gate)
+            {
+                lock (item.SyncRoot)
+                {
+                    if (uri is not null)
+                    {
+                        item.Url = uri.ToString();
+                        // The new link may name the same file differently; the size still has to match to go on.
+                        item.ETag = null;
+                        item.LastModified = null;
+                    }
+                    if (c.Referrer is not null) item.Referrer = NullIfEmpty(c.Referrer);
+                    if (c.Description is not null) item.Description = c.Description;
+                    if (c.Category is not null) item.Category = c.Category;
+                    if (c.QueueId is not null && _queues.Any(q => q.Id == c.QueueId)) item.QueueId = c.QueueId;
+                    if (c.Login is { } l)
+                    {
+                        item.User = NullIfEmpty(l.User);
+                        item.Password = item.User is null ? null : Secret.Protect(l.Password);
+                    }
+                }
+                _dirty = true;
+            }
+        }
+        finally
+        {
+            lock (_gate)
+            {
+                // It may have finished before the pause reached it.
+                if (wasRunning && item.Status == DownloadStatus.Stopped)
+                {
+                    item.StartRequested = byHand;
+                    item.Status = DownloadStatus.Queued;
+                }
+            }
+            if (!item.Hidden) ItemChanged?.Invoke(item);
+            Pump();
+        }
+    }
+
+    private static bool Moves(DownloadItem item, ItemChanges c)
+        => (item.Kind == DownloadKind.File || (item.Kind == DownloadKind.Video && item.IsFinished))
+           && ((!string.IsNullOrWhiteSpace(c.FileName) && c.FileName != item.FileName)
+               || (!string.IsNullOrWhiteSpace(c.Directory) && !string.Equals(c.Directory.Trim(), item.Directory, StringComparison.Ordinal)));
+
+    /// <summary>Items whose file is being moved, and where to. They do not start, and the new name counts as taken.</summary>
+    private readonly Dictionary<string, string> _moving = new();
+
+    private async Task MoveAsync(DownloadItem item, string folder, string wanted)
+    {
+        if (!Path.IsPathFullyQualified(folder)) throw new IOException($"\"{folder}\" is not a full folder path.");
+        string name, from;
+        bool finished;
+        lock (_gate)
+        {
+            if (_moving.ContainsKey(item.Id)) throw new IOException("This file is already being moved.");
+            finished = item.IsFinished;
+            name = string.IsNullOrWhiteSpace(wanted) ? "" : FileNames.Unique(folder, FileNames.Sanitize(wanted),
+                p => File.Exists(p) || File.Exists(p + ".sgpart") || PathTakenLocked(p, item));
+            from = item.FileName.Length == 0 ? "" : finished ? item.FullPath : item.PartPath;
+            _moving[item.Id] = Path.Combine(folder, name);
+        }
+        var to = Path.Combine(folder, name) + (finished ? "" : ".sgpart");
+        try
+        {
+            await Task.Run(() =>
+            {
+                if (from.Length == 0 || !File.Exists(from)) return;
+                System.IO.Directory.CreateDirectory(folder);
+                File.Move(from, to);
+            }).ConfigureAwait(false);
+            lock (_gate)
+                lock (item.SyncRoot) (item.Directory, item.FileName) = (folder, name);
+        }
+        catch (UnauthorizedAccessException e) { throw new IOException("Windows does not allow writing there: " + e.Message, e); }
+        finally
+        {
+            lock (_gate) _moving.Remove(item.Id);
+        }
+    }
+
+    /// <summary>
+    /// The user confirmed the File Info window of a <see cref="DownloadItem.Hidden"/> download: it joins the list and goes on
+    /// (StartNow), or waits in its queue with what it has (Later).
+    /// </summary>
+    public async Task RevealAsync(string id, AddMode mode)
+    {
+        DownloadItem? item;
+        Task wait = Task.CompletedTask;
+        bool finished;
+        lock (_gate)
+        {
+            item = _items.FirstOrDefault(i => i.Id == id);
+            if (item is null || !item.Hidden) return;
+            item.Hidden = false;
+            finished = item.FinishedHidden;
+            item.FinishedHidden = false;
+            if (mode == AddMode.Later && !item.IsFinished)
+            {
+                item.StartRequested = false;
+                bool queueRuns = _queues.Any(q => q.Id == item.QueueId && q.Running);
+                if (_running.TryGetValue(id, out var r) && !queueRuns)
+                {
+                    r.StatusAfterCancel = DownloadStatus.Queued;
+                    r.Cts.Cancel();
+                    wait = r.Task;
+                }
+                else if (item.Status is DownloadStatus.Error or DownloadStatus.Retrying)
+                {
+                    item.Status = DownloadStatus.Queued;
+                    item.NextRetryAt = null;
+                    item.Error = null;
+                }
+            }
+            _dirty = true;
+        }
+        await wait.ConfigureAwait(false);
+        ItemAdded?.Invoke(item);
+        if (finished) DownloadCompleted?.Invoke(item, mode == AddMode.StartNow);
     }
 
     public Task DeleteCompletedAsync()
@@ -522,6 +745,7 @@ public sealed class DownloadManager : IAsyncDisposable
         {
             var q = _queues.FirstOrDefault(x => x.Id == id);
             if (q is null) return;
+            if (!q.Running) q.DoneThisRun = 0;
             q.Running = true;
             foreach (var i in _items)
             {
@@ -603,7 +827,7 @@ public sealed class DownloadManager : IAsyncDisposable
         {
             int cap = Settings.MaxConcurrentClamped;
             // Files started by hand go first, then queued files in list order.
-            var waiting = _items.Where(i => i.Status == DownloadStatus.Queued && !_running.ContainsKey(i.Id))
+            var waiting = _items.Where(i => i.Status == DownloadStatus.Queued && !_running.ContainsKey(i.Id) && !_moving.ContainsKey(i.Id))
                                 .OrderByDescending(i => i.StartRequested).ToList();
             foreach (var item in waiting)
             {
@@ -656,8 +880,8 @@ public sealed class DownloadManager : IAsyncDisposable
         if (item.Kind == DownloadKind.Video)
             return new VideoDownloader(item, VideoTools, () => MinPositive(item.SpeedLimit, Settings.GlobalLimitBytes), _time);
         IRangeSource source = Uri.TryCreate(item.Url, UriKind.Absolute, out var u) && u.Scheme is "ftp" or "ftps"
-            ? new FtpSource(item, FtpOptions)
-            : new HttpSource(_http, item);
+            ? new FtpSource(item, FtpOptions, LoginOf(item))
+            : new HttpSource(_http, item, LoginOf(item));
         return new SegmentedDownloader(source, item, options, [_global, limiter], ReserveName, _time);
     }
 
@@ -697,7 +921,7 @@ public sealed class DownloadManager : IAsyncDisposable
             error = e;
         }
 
-        bool completed = false, byHand = false, failed = false;
+        bool completed = false, byHand = false, failed = false, hidden;
         lock (_gate)
         {
             _running.Remove(item.Id);
@@ -733,7 +957,10 @@ public sealed class DownloadManager : IAsyncDisposable
                 byHand = item.StartRequested;
                 item.StartRequested = false;
                 completed = true;
+                if (!byHand && _queues.FirstOrDefault(q => q.Id == item.QueueId) is { } queue) queue.DoneThisRun++;
             }
+            hidden = item.Hidden;
+            if (hidden) (item.FinishedHidden, completed, failed) = (completed, false, false);
             _dirty = true;
         }
         ItemChanged?.Invoke(item);

@@ -59,6 +59,10 @@ public sealed class DownloadItem
     public string? Referrer { get; set; }
     public string? Cookies { get; set; }
     public string? UserAgent { get; set; }
+    /// <summary>This download's own login; null = the site's login from Options, if there is one.</summary>
+    public string? User { get; set; }
+    /// <summary>Encrypted, see <see cref="Storage.Secret"/>.</summary>
+    public string? Password { get; set; }
 
     public string FileName { get; set; } = "";
     public string Directory { get; set; } = "";
@@ -99,6 +103,10 @@ public sealed class DownloadItem
     public bool OpenFolderWhenDone { get; set; }
 
     // ---- runtime only ----
+    /// <summary>Downloading behind an open "Download File Info" window: not in the list and not saved until the user says so.</summary>
+    [JsonIgnore] public bool Hidden { get; set; }
+    /// <summary>It finished while <see cref="Hidden"/>; the "complete" event is raised once it is in the list.</summary>
+    [JsonIgnore] internal bool FinishedHidden { get; set; }
     [JsonIgnore] public object SyncRoot { get; } = new();
     /// <summary>True when Start was pressed for this file, so it runs even if its queue is not running.</summary>
     [JsonIgnore] public bool StartRequested { get; set; }

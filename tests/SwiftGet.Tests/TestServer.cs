@@ -80,6 +80,21 @@ public sealed class TestServer : IAsyncDisposable
             case "file":
                 await ServeFile(ctx, size, ranges: true, etag: "\"v1\"");
                 return;
+            case "auth":
+                // Basic login bob / s3cret:pw; "/auth/moved/x" redirects to "/auth/x" first.
+                if (parts.Length > 1 && parts[1] == "moved")
+                {
+                    ctx.Response.Redirect("/auth/" + parts[^1] + ctx.Request.QueryString);
+                    return;
+                }
+                if (ctx.Request.Headers.Authorization.ToString() != "Basic " + Convert.ToBase64String("bob:s3cret:pw"u8.ToArray()))
+                {
+                    ctx.Response.StatusCode = 401;
+                    ctx.Response.Headers.WWWAuthenticate = "Basic realm=\"x\"";
+                    return;
+                }
+                await ServeFile(ctx, size, ranges: true, etag: "\"a1\"");
+                return;
             case "etag":
                 await ServeFile(ctx, size, ranges: true, etag: $"\"v{_etagVersion}\"");
                 return;

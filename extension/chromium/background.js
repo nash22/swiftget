@@ -128,6 +128,7 @@ if (chrome.downloads.onDeterminingFilename) {
 function buildMenus() {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({id: "sg-link", title: "Download with SwiftGet", contexts: ["link", "image", "audio", "video"]});
+    chrome.contextMenus.create({id: "sg-links", title: "Download all links with SwiftGet", contexts: ["page", "link", "selection"]});
     chrome.contextMenus.create({id: "sg-video", title: "Download video from this page with SwiftGet", contexts: ["page", "video"]});
   });
 }
@@ -138,6 +139,12 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId === "sg-link") {
     const url = info.linkUrl || info.srcUrl;
     if (url) await native({type: "download", url, referrer: info.pageUrl || "", cookies: await cookieHeader(url), launch: true});
+  } else if (info.menuItemId === "sg-links" && tab) {
+    let page = null;
+    try { page = await chrome.tabs.sendMessage(tab.id, {type: "collect-links"}, {frameId: 0}); }
+    catch (e) { /* a browser page, or one opened before SwiftGet's extension was installed: reload it */ }
+    if (page && page.links.length)
+      await native({type: "links", links: page.links, pageUrl: tab.url || info.pageUrl || "", cookies: await cookieHeader(tab.url || info.pageUrl), launch: true});
   } else if (info.menuItemId === "sg-video") {
     await native({type: "video", url: info.pageUrl, pageUrl: info.pageUrl, title: tab ? tab.title : "", launch: true});
   }

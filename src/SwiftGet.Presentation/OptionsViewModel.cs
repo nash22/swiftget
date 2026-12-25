@@ -14,6 +14,23 @@ public sealed class CategoryFolderViewModel(string category, string folder, stri
     public string Folder { get => _folder; set => Set(ref _folder, value); }
 }
 
+/// <summary>One row of Options › Site logins.</summary>
+public sealed class SiteLoginRow(SiteLogin? saved = null) : ObservableObject
+{
+    private readonly string _savedPassword = Core.Storage.Secret.Reveal(saved?.Password);
+    private string _site = saved?.Site ?? "", _user = saved?.User ?? "", _password = Core.Storage.Secret.Reveal(saved?.Password);
+    public string Site { get => _site; set => Set(ref _site, value); }
+    public string User { get => _user; set => Set(ref _user, value); }
+    public string Password { get => _password; set => Set(ref _password, value); }
+
+    /// <summary>Null when the row is not filled in. A password that was not touched stays as it was saved.</summary>
+    public SiteLogin? ToLogin() => SiteLogin.Normalize(Site).Length == 0 || User.Trim().Length == 0 ? null : new SiteLogin
+    {
+        Site = SiteLogin.Normalize(Site), User = User.Trim(),
+        Password = saved is not null && Password == _savedPassword ? saved.Password : Core.Storage.Secret.Protect(Password),
+    };
+}
+
 /// <summary>The Options dialog. Edits a copy; <see cref="Save"/> applies it.</summary>
 public sealed class OptionsViewModel : ObservableObject
 {
@@ -60,6 +77,9 @@ public sealed class OptionsViewModel : ObservableObject
         _seedRatio = s.TorrentSeedRatio;
         _uploadKB = s.TorrentUploadLimitKBps;
         _videoButton = s.CaptureVideoButton;
+        _whileInfo = s.DownloadWhileInfo;
+        foreach (var l in s.SiteLogins) Logins.Add(new SiteLoginRow(l));
+        AddLoginCommand = new RelayCommand(() => Logins.Add(new SiteLoginRow()));
         var tools = mgr.VideoTools;
         VideoStatus = tools.Available
             ? "Video pages: yt-dlp found" + (tools.Ffmpeg is null ? " (ffmpeg missing: only single-file qualities)." : ", ffmpeg found.")
@@ -71,6 +91,13 @@ public sealed class OptionsViewModel : ObservableObject
 
     public double ConnectionsPerDownload { get => _connections; set => SetNumber(ref _connections, value, 1, 32); }
     public double MaxConcurrentDownloads { get => _maxConcurrent; set => SetNumber(ref _maxConcurrent, value, 1, 20); }
+    private bool _whileInfo;
+    /// <summary>Download already while the File Info window is open.</summary>
+    public bool DownloadWhileInfo { get => _whileInfo; set => Set(ref _whileInfo, value); }
+
+    public ObservableCollection<SiteLoginRow> Logins { get; } = new();
+    public RelayCommand AddLoginCommand { get; }
+
     public double MaxRetries { get => _maxRetries; set => SetNumber(ref _maxRetries, value, 0, 100); }
     public bool SpeedLimiterEnabled { get => _limiterOn; set => Set(ref _limiterOn, value); }
     public double SpeedLimitKBps { get => _limitKBps; set => SetNumber(ref _limitKBps, value, 1, 10_000_000); }
@@ -138,6 +165,8 @@ public sealed class OptionsViewModel : ObservableObject
         s.MaxRetries = (int)MaxRetries;
         s.SpeedLimiterEnabled = SpeedLimiterEnabled;
         s.SpeedLimitKBps = (long)SpeedLimitKBps;
+        s.DownloadWhileInfo = DownloadWhileInfo;
+        s.SiteLogins = Logins.Select(l => l.ToLogin()).OfType<SiteLogin>().ToList();
         s.ShowProgressWindow = ShowProgressWindow;
         s.ShowCompleteDialog = ShowCompleteDialog;
         if (IsFolder(DownloadRoot)) s.DownloadRoot = DownloadRoot.Trim();

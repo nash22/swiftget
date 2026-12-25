@@ -23,7 +23,19 @@ public sealed class FakeDialogs : IDialogService
     public List<string> ProgressShown = new();
     public List<string> Messages = new();
 
-    public Task<string?> AskUrlAsync(string? suggested) { SuggestedUrl = suggested; return Task.FromResult(UrlAnswer); }
+    public Login? LoginAnswer;
+    public Task<UrlRequest?> AskUrlAsync(string? suggested)
+    {
+        SuggestedUrl = suggested;
+        return Task.FromResult(UrlAnswer is null ? null : new UrlRequest(UrlAnswer, LoginAnswer, LoginAnswer is not null));
+    }
+    public Func<PropertiesViewModel, Task<bool>> Properties = _ => Task.FromResult(false);
+    public Task<bool> ShowPropertiesAsync(PropertiesViewModel vm) => Properties(vm);
+    public Func<BatchViewModel, bool> Batch = _ => false;
+    public Task<bool> ShowBatchAsync(BatchViewModel vm) => Task.FromResult(Batch(vm));
+    public bool CountdownAnswer = true;
+    public List<string> Countdowns = new();
+    public Task<bool> CountdownAsync(string title, string text, int seconds) { Countdowns.Add(text.Replace("{0}", seconds.ToString())); return Task.FromResult(CountdownAnswer); }
     public Task<AddMode?> ShowFileInfoAsync(AddDownloadViewModel vm) { LastFileInfo = vm; return FileInfo(vm); }
     public Task<bool?> ConfirmDeleteAsync(int count, bool anyFinished) => Task.FromResult(DeleteAnswer);
     public Func<OpenDirectoryViewModel, Task<bool?>> OpenDirectory = _ => Task.FromResult<bool?>(null);
@@ -53,6 +65,8 @@ public sealed class FakeShell : IShellService
     public void ShowInFolder(string path) => Shown.Add(path);
     public Task<string?> GetClipboardTextAsync() => Task.FromResult(Clipboard);
     public void SetClipboardText(string text) => Clipboard = text;
+    public List<QueueEndAction> Powered = new();
+    public void Power(QueueEndAction action) => Powered.Add(action);
 }
 
 public static class ViewModelTests
@@ -122,8 +136,8 @@ public static class ViewModelTests
         Assert.Equal("Remember this path for \"Programs\" category", info.RememberLabel);
 
         var row = e.Vm.Rows.Single();
-        Assert.Equal(1, e.Dialogs.ProgressShown.Count, "progress window opened");
         await e.Until(() => row.StatusText == "Complete", "row shows Complete");
+        await e.Until(() => e.Dialogs.ProgressShown.Count > 0, "progress or complete window opened");
         Assert.Equal("390.63 KB", row.SizeText);
         Assert.Equal("", row.RateText, "no rate when done");
         e.Vm.SelectedNode = e.Vm.Tree.First(n => n.Kind == NodeKind.Finished);

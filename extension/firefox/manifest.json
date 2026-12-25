@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "SwiftGet Integration",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "Send downloads and videos to the SwiftGet download manager.",
   "permissions": [
     "downloads",

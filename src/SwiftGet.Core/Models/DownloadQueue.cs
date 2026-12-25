@@ -2,6 +2,9 @@ using System.Text.Json.Serialization;
 
 namespace SwiftGet.Core.Models;
 
+/// <summary>What happens when a queue has downloaded its files. Stored by name; only add to the end.</summary>
+public enum QueueEndAction { Nothing, ExitApp, Sleep, Hibernate, ShutDown }
+
 /// <summary>
 /// A queue: files that wait in it start when the queue is started (by hand or by its schedule),
 /// at most <see cref="MaxConcurrent"/> at a time (0 = the global setting).
@@ -21,6 +24,12 @@ public sealed class DownloadQueue
     public TimeSpan? StopAt { get; set; }
     /// <summary>Days the schedule applies; empty = every day.</summary>
     public List<DayOfWeek> Days { get; set; } = new();
+
+    public QueueEndAction WhenDone { get; set; }
+    /// <summary>A file or program to open when the queue is done; empty = none.</summary>
+    public string OpenWhenDone { get; set; } = "";
+    /// <summary>Files it finished since it was started. Stopping an untouched queue must not shut the PC down.</summary>
+    [JsonIgnore] public int DoneThisRun { get; set; }
 
     /// <summary>Whether the queue was running when the app last closed. Not restored on start (like IDM).</summary>
     public bool Running { get; set; }

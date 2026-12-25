@@ -16,6 +16,10 @@ public sealed class AppSettings
     /// <summary>KB/s, used when the limiter is on.</summary>
     public long SpeedLimitKBps { get; set; } = 1024;
 
+    /// <summary>Start downloading as soon as the File Info window opens, while the user still picks a folder.</summary>
+    public bool DownloadWhileInfo { get; set; } = true;
+    public List<SiteLogin> SiteLogins { get; set; } = new();
+
     public bool ShowProgressWindow { get; set; } = true;
     public bool ShowCompleteDialog { get; set; } = true;
     public bool ShowCategoriesPane { get; set; } = true;
@@ -50,6 +54,9 @@ public sealed class AppSettings
 
     /// <summary>Saved list column widths, by column key.</summary>
     public Dictionary<string, double> ColumnWidths { get; set; } = new();
+    /// <summary>Columns in the order the user put them (keys); empty = the usual order.</summary>
+    public List<string> ColumnOrder { get; set; } = new();
+    public List<string> HiddenColumns { get; set; } = new();
     public string SortColumn { get; set; } = "";
     public bool SortDescending { get; set; }
 

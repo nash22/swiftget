@@ -39,6 +39,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         foreach (var n in CategoryNodeViewModel.BuildTree(mgr.Queues)) Tree.Add(n);
         _selectedNode = Tree[0];
         Columns.Load(mgr.Settings.ColumnWidths);
+        Columns.LoadArrangement(mgr.Settings.ColumnOrder, mgr.Settings.HiddenColumns);
         _sortColumn = mgr.Settings.SortColumn ?? "";
         _sortDescending = mgr.Settings.SortDescending;
         UpdateSortGlyphs();
@@ -71,6 +72,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ToggleCategoriesCommand = new RelayCommand(() => ShowCategories = !ShowCategories);
         ToggleLimiterCommand = new RelayCommand(ToggleLimiter);
         TorrentCommand = new AsyncCommand(() => AddTorrentAsync(null), () => _mgr.TorrentEngine is not null, Err);
+        PropertiesCommand = new AsyncCommand(PropertiesAsync, () => _selection.Count == 1, Err);
+        BatchCommand = new AsyncCommand(BatchAsync, null, Err);
+        ClipboardLinksCommand = new AsyncCommand(ClipboardLinksAsync, null, Err);
         VideoCommand = new AsyncCommand(() => AddVideoAsync(null), null, Err);
 
         _mgr.ItemAdded += OnItemAdded;
@@ -127,7 +131,25 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         int done = _rows.Values.Count(r => r.Item.QueueId == queue.Id && r.IsFinished);
         Notify("Queue finished", $"\"{queue.Name}\" has no more files to download ({done} finished).");
+        if (queue.DoneThisRun > 0) _ = QueueEndAsync(queue);
     });
+
+    /// <summary>The Scheduler's "when the queue is done": opens a file, then exits, sleeps, hibernates or shuts down.</summary>
+    private async Task QueueEndAsync(DownloadQueue queue)
+    {
+        if (queue.OpenWhenDone.Length > 0) _shell.OpenFile(queue.OpenWhenDone);
+        if (queue.WhenDone == QueueEndAction.Nothing) return;
+        var what = queue.WhenDone switch
+        {
+            QueueEndAction.ExitApp => "SwiftGet exits",
+            QueueEndAction.Sleep => "This PC goes to sleep",
+            QueueEndAction.Hibernate => "This PC hibernates",
+            _ => "This PC shuts down",
+        };
+        if (!await _dialogs.CountdownAsync("Queue finished", $"\"{queue.Name}\" is done. {what} in {{0}} seconds.", 60)) return;
+        if (queue.WhenDone != QueueEndAction.ExitApp) _shell.Power(queue.WhenDone);
+        if (queue.WhenDone is QueueEndAction.ExitApp or QueueEndAction.ShutDown) RequestExit();
+    }
 
     private void OnDownloadFailed(DownloadItem item) => _ui.Post(() =>
     {
@@ -152,7 +174,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         // The file types are the browser capture types; clipboard monitoring has its own on/off switch.
         var rules = CaptureRules.From(_mgr.Settings) with { Enabled = true };
         if (!rules.MatchesLink(t) || _mgr.FindByUrl(t) is not null) return;
-        RequestShow();
         _ = AddAsync(t, null);
     }
 
@@ -168,7 +189,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             EnsureRow(item);
             return;
         }
-        RequestShow();
         await AddAsync(url, referrer, cookies, fileName, null, fileSize);
     }
 
@@ -197,7 +217,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             }
             else
             {
-                RequestShow();
                 await AddAsync(add.Url, null, null, add.FileName, add.Directory);
             }
         }
@@ -231,6 +250,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public RelayCommand ToggleLimiterCommand { get; }
     public AsyncCommand TorrentCommand { get; }
     public AsyncCommand VideoCommand { get; }
+    public AsyncCommand PropertiesCommand { get; }
+    public AsyncCommand BatchCommand { get; }
+    public AsyncCommand ClipboardLinksCommand { get; }
 
     public string StatusText { get => _statusText; private set => Set(ref _statusText, value); }
     public string SpeedText { get => _speedText; private set => Set(ref _speedText, value); }
@@ -311,11 +333,24 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         return c != 0 ? c : a.Item.AddedAt.CompareTo(b.Item.AddedAt);
     }
 
+    private string _searchText = "";
+    /// <summary>The search box: only downloads with these words in the name, address or description.</summary>
+    public string SearchText
+    {
+        get => _searchText;
+        set { if (Set(ref _searchText, value)) { Rebuild(); RefreshCommands(); } }
+    }
+
+    private bool IsShown(DownloadItem i) => _selectedNode.Matches(i)
+        && _searchText.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(w =>
+            i.FileName.Contains(w, StringComparison.CurrentCultureIgnoreCase) || i.Description.Contains(w, StringComparison.CurrentCultureIgnoreCase)
+            || i.Url.Contains(w, StringComparison.OrdinalIgnoreCase));
+
     private void Rebuild()
     {
         Rows.Clear();
         _visible.Clear();
-        var list = _rows.Values.Where(r => _selectedNode.Matches(r.Item)).ToList();
+        var list = _rows.Values.Where(r => IsShown(r.Item)).ToList();
         list.Sort(Compare);
         foreach (var r in list) { Rows.Add(r); _visible.Add(r); }
         _selection = _selection.Where(_visible.Contains).ToList();
@@ -351,7 +386,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (_rows.TryGetValue(item.Id, out var row)) return row;
         row = new DownloadRowViewModel(item, _time);
         _rows[item.Id] = row;
-        if (_selectedNode.Matches(item)) InsertSorted(row);
+        if (IsShown(item)) InsertSorted(row);
         UpdateStatus();
         RefreshCommands();
         return row;
@@ -391,7 +426,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             if (!_rows.TryGetValue(id, out var row)) continue;
             row.Refresh();
-            bool want = _selectedNode.Matches(row.Item);
+            bool want = IsShown(row.Item);
             bool shown = _visible.Contains(row);
             if (want && !shown) InsertSorted(row);
             else if (!want && shown) { _visible.Remove(row); Rows.Remove(row); }
@@ -483,6 +518,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         CopyUrlCommand.Refresh();
         RedownloadCommand.Refresh();
         ShowProgressCommand.Refresh();
+        PropertiesCommand.Refresh();
     }
 
     // ------------------------------------------------------------------ commands
@@ -498,9 +534,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         try { clip = await _shell.GetClipboardTextAsync(); } catch (Exception e) when (e is not OutOfMemoryException) { }
         var suggest = LooksLikeUrl(clip) || (clip is not null && clip.Trim().StartsWith("magnet:?", StringComparison.OrdinalIgnoreCase))
             ? clip!.Trim() : null;
-        var url = await _dialogs.AskUrlAsync(suggest);
-        if (url is null) return;
-        await AddAsync(url.Trim(), null);
+        var ask = await _dialogs.AskUrlAsync(suggest);
+        if (ask is null) return;
+        var url = ask.Url.Trim();
+        if (ask is { RememberLogin: true, Login: { } login } && Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Host.Length > 0)
+            _mgr.RememberLogin(u, login);
+        await AddAsync(url, null, login: ask.Login);
     }
 
     /// <summary>
@@ -511,7 +550,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Shows "Download File Info" for an address, once, however many times the address arrives meanwhile.</summary>
     public async Task AddAsync(string url, string? referrer, string? cookies = null, string? fileName = null,
-        string? directory = null, long fileSize = -1)
+        string? directory = null, long fileSize = -1, Login? login = null)
     {
         var key = DownloadManager.UrlKey(url);
         if (_asking.TryGetValue(key, out var open))
@@ -520,12 +559,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             return;
         }
         _asking[key] = null;
-        try { await AskAndAddAsync(key, url, referrer, cookies, fileName, directory, fileSize); }
+        try { await AskAndAddAsync(key, url, referrer, cookies, fileName, directory, fileSize, login); }
         finally { _asking.Remove(key); }
     }
 
     private async Task AskAndAddAsync(string key, string url, string? referrer, string? cookies, string? fileName,
-        string? directory, long fileSize)
+        string? directory, long fileSize, Login? login)
     {
         // Magnet links, .torrent files and .torrent addresses open "Add torrent".
         if (_mgr.TorrentEngine is not null && AddTorrentViewModel.IsTorrentSource(url) && fileName is null)
@@ -545,16 +584,21 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             await OpenDirectoryAsync(url);
             return;
         }
-        var vm = new AddDownloadViewModel(_mgr, url, referrer, cookies, fileName, directory, fileSize);
+        var vm = new AddDownloadViewModel(_mgr, url, referrer, cookies, fileName, directory, fileSize, login);
         _asking[key] = vm;
         var probe = vm.ProbeAsync();
         var mode = await _dialogs.ShowFileInfoAsync(vm);
         vm.CancelProbe();
-        if (mode is null) return;
-        var item = vm.Commit(mode.Value);
+        try { await probe; } catch (OperationCanceledException) { } // it may be about to start the download behind the window
+        if (mode is null)
+        {
+            await vm.DiscardAsync();
+            return;
+        }
+        var item = await vm.CommitAsync(mode.Value);
         var row = EnsureRow(item);
-        if (mode == AddMode.StartNow && _mgr.Settings.ShowProgressWindow) _dialogs.ShowProgress(row);
-        try { await probe; } catch (OperationCanceledException) { }
+        // Already finished behind the window: its "Download complete" window is on the way.
+        if (mode == AddMode.StartNow && _mgr.Settings.ShowProgressWindow && !item.IsFinished) _dialogs.ShowProgress(row);
     }
 
     /// <summary>
@@ -567,7 +611,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             string? clip = null;
             try { clip = await _shell.GetClipboardTextAsync(); } catch (Exception e) when (e is not OutOfMemoryException) { }
-            url = await _dialogs.AskUrlAsync(LooksLikeUrl(clip) ? clip!.Trim() : null);
+            url = (await _dialogs.AskUrlAsync(LooksLikeUrl(clip) ? clip!.Trim() : null))?.Url.Trim();
             if (url is null) return;
         }
         var vm = new AddVideoViewModel(_mgr, url, referrer, title);
@@ -624,6 +668,52 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var start = await _dialogs.ShowOpenDirectoryAsync(vm);
         if (start is null) return;
         foreach (var item in vm.Commit(start.Value)) EnsureRow(item);
+    }
+
+    /// <summary>"Add batch download": numbered addresses, then the list of them to tick.</summary>
+    public async Task BatchAsync()
+    {
+        string? clip = null;
+        try { clip = await _shell.GetClipboardTextAsync(); } catch (Exception e) when (e is not OutOfMemoryException) { }
+        var vm = new BatchViewModel(LooksLikeUrl(clip) ? clip!.Trim() : null);
+        if (await _dialogs.ShowBatchAsync(vm) && vm.CanAdd) await AddLinksAsync(vm.Links());
+    }
+
+    /// <summary>Every address in the copied text.</summary>
+    public async Task ClipboardLinksAsync()
+    {
+        string? clip = null;
+        try { clip = await _shell.GetClipboardTextAsync(); } catch (Exception e) when (e is not OutOfMemoryException) { }
+        var links = Core.Engine.BatchPattern.LinksIn(clip ?? "");
+        if (links.Count == 0) await _dialogs.ShowMessageAsync("Add from the clipboard", "There are no web or FTP addresses in the copied text.");
+        else await AddLinksAsync(links);
+    }
+
+    /// <summary>Shows links with tick boxes and adds the ticked ones to a queue.</summary>
+    public async Task AddLinksAsync(IReadOnlyList<string> links, string? page = null, string? cookies = null)
+    {
+        var vm = OpenDirectoryViewModel.ForLinks(_mgr, links, page, cookies, onlyFiles: page is not null);
+        if (vm.TotalFound == 0)
+        {
+            await _dialogs.ShowMessageAsync("Download links", "There are no links to download.");
+            return;
+        }
+        var start = await _dialogs.ShowOpenDirectoryAsync(vm);
+        if (start is null) return;
+        foreach (var item in vm.Commit(start.Value)) EnsureRow(item);
+    }
+
+    private async Task PropertiesAsync()
+    {
+        if (_selection.Count != 1) return;
+        var row = _selection[0];
+        var vm = new PropertiesViewModel(_mgr, row);
+        while (await _dialogs.ShowPropertiesAsync(vm))
+        {
+            if (await vm.SaveAsync() is not { } problem) break;
+            await _dialogs.ShowMessageAsync("Properties", problem); // then show it again with what was typed
+        }
+        row.Refresh();
     }
 
     private void Resume()
@@ -697,6 +787,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public void SaveLayout()
     {
         Columns.SaveTo(_mgr.Settings.ColumnWidths);
+        _mgr.Settings.ColumnOrder = Columns.InOrder.Select(c => c.Key).ToList();
+        _mgr.Settings.HiddenColumns = Columns.Columns.Where(c => !c.Visible).Select(c => c.Key).ToList();
         try { _mgr.SaveSettings(); } catch (IOException) { }
     }
 

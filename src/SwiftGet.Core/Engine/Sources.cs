@@ -34,9 +34,9 @@ public interface IRangeSource
 }
 
 /// <summary>HTTP and HTTPS through the shared HttpClient.</summary>
-public sealed class HttpSource(HttpClient client, DownloadItem item) : IRangeSource
+public sealed class HttpSource(HttpClient client, DownloadItem item, Login? login = null) : IRangeSource
 {
-    private RequestInfo Info => new(item.Url, item.Referrer, item.Cookies, item.UserAgent);
+    private RequestInfo Info => new(item.Url, item.Referrer, item.Cookies, item.UserAgent, login);
 
     public int MaxConnections => 32;
 
@@ -44,16 +44,16 @@ public sealed class HttpSource(HttpClient client, DownloadItem item) : IRangeSou
 
     public async Task<Stream> OpenAsync(long from, long? to, bool ranged, CancellationToken ct)
     {
-        using var req = Info.Create();
-        if (ranged)
+        void Setup(HttpRequestMessage req)
         {
+            if (!ranged) return;
             req.Headers.Range = new RangeHeaderValue(from, to);
             // If-Range: when the file changed on the server, it answers 200 with the new file instead of a mixed-up part.
             if (item.ETag is { } tag && !tag.StartsWith("W/", StringComparison.Ordinal)
                 && EntityTagHeaderValue.TryParse(tag, out var etag))
                 req.Headers.IfRange = new RangeConditionHeaderValue(etag);
         }
-        var resp = await client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        var resp = await Prober.SendAsync(client, Info, new Uri(item.Url), Setup, ct).ConfigureAwait(false);
         try
         {
             if (ranged)

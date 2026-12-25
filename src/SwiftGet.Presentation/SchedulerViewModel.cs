@@ -66,6 +66,13 @@ public sealed class SchedulerViewModel : ObservableObject
     public TimeSpan StopAt { get => _stopAt; set => Set(ref _stopAt, value); }
     /// <summary>0 = use the global setting.</summary>
     public double MaxConcurrent { get => _maxConcurrent; set => SetNumber(ref _maxConcurrent, value, 0, 20); }
+    public IReadOnlyList<string> WhenDoneNames { get; } = ["Do nothing", "Exit SwiftGet", "Put the PC to sleep", "Hibernate", "Shut down the PC"];
+    private int _whenDone;
+    /// <summary>In the order of <see cref="QueueEndAction"/>.</summary>
+    public int WhenDoneIndex { get => _whenDone; set => Set(ref _whenDone, Math.Clamp(value, 0, WhenDoneNames.Count - 1)); }
+    private string _openWhenDone = "";
+    public string OpenWhenDone { get => _openWhenDone; set => Set(ref _openWhenDone, value); }
+
     public string RunningText => _selected?.Running == true ? "This queue is running." : "This queue is stopped.";
 
     private void Load()
@@ -80,6 +87,8 @@ public sealed class SchedulerViewModel : ObservableObject
         StopEnabled = q.StopAt is not null;
         StopAt = q.StopAt ?? new TimeSpan(7, 0, 0);
         MaxConcurrent = q.MaxConcurrent;
+        WhenDoneIndex = (int)q.WhenDone;
+        OpenWhenDone = q.OpenWhenDone;
         // Monday first, like the Windows calendar in most regions.
         foreach (var d in new[] { DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday,
                                   DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday })
@@ -99,6 +108,8 @@ public sealed class SchedulerViewModel : ObservableObject
         q.StartAt = StartAt;
         q.StopAt = StopEnabled ? StopAt : null;
         q.MaxConcurrent = (int)MaxConcurrent;
+        q.WhenDone = (QueueEndAction)WhenDoneIndex;
+        q.OpenWhenDone = OpenWhenDone.Trim().Trim('"');
         var days = Days.Where(d => d.On).Select(d => d.Day).ToList();
         q.Days = days.Count == 7 ? new() : days;
         var opt = Queues.FirstOrDefault(o => o.Id == q.Id);

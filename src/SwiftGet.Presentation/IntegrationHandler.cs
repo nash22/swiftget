@@ -43,7 +43,18 @@ public sealed class IntegrationHandler(MainViewModel main, DownloadManager mgr, 
                 if (page is null || !Uri.TryCreate(page, UriKind.Absolute, out var pu) || pu.Scheme is not ("http" or "https"))
                     return AppPipe.Error("not a web page address");
                 var title = AppPipe.Str(msg, "title");
-                await OnUiAsync(() => { main.RequestShow(); _ = main.AddVideoAsync(page, null, title); });
+                await OnUiAsync(() => { _ = main.AddVideoAsync(page, null, title); });
+                return new JsonObject { ["ok"] = true };
+            }
+
+            case "links":
+            {
+                var links = (msg["links"] as JsonArray)?.OfType<JsonValue>().Select(v => v.TryGetValue<string>(out var s) ? s : "")
+                    .Where(s => s.Length > 0).Take(Core.Engine.BatchPattern.MaxCount).ToList() ?? [];
+                if (links.Count == 0) return AppPipe.Error("no links on this page");
+                var from = AppPipe.Str(msg, "pageUrl");
+                var jar = AppPipe.Str(msg, "cookies");
+                await OnUiAsync(() => _ = main.AddLinksAsync(links, from, jar));
                 return new JsonObject { ["ok"] = true };
             }
 
@@ -67,7 +78,6 @@ public sealed class IntegrationHandler(MainViewModel main, DownloadManager mgr, 
     public static CaptureRules Rules(DownloadManager mgr)
         => CaptureRules.From(mgr.Settings) with { VideoButton = mgr.Settings.CaptureVideoButton && mgr.VideoTools.Available };
 
-    /// <summary>Runs <paramref name="action"/> on the UI thread and waits until it has started (not until a dialog closes).</summary>
     /// <summary>
     /// Connects the local API to the window: {"interactive":true} adds open the Add dialog (as from the browser),
     /// and /v1/app/quit closes SwiftGet as File › Exit does.
@@ -86,6 +96,7 @@ public sealed class IntegrationHandler(MainViewModel main, DownloadManager mgr, 
         return api;
     }
 
+    /// <summary>Runs <paramref name="action"/> on the UI thread and waits until it has started (not until a dialog closes).</summary>
     private Task OnUiAsync(Action action)
     {
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

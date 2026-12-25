@@ -358,9 +358,18 @@ public sealed class FtpConnection : IAsyncDisposable
 }
 
 /// <summary>FTP and FTPS for <see cref="SegmentedDownloader"/>: every part has its own login and REST offset.</summary>
-public sealed class FtpSource(DownloadItem item, FtpOptions options) : IRangeSource
+/// <param name="login">Used when the address itself has no user name.</param>
+public sealed class FtpSource(DownloadItem item, FtpOptions options, Models.Login? login = null) : IRangeSource
 {
-    private FtpTarget Target => FtpTarget.Parse(new Uri(item.Url));
+    private FtpTarget Target
+    {
+        get
+        {
+            var uri = new Uri(item.Url);
+            var t = FtpTarget.Parse(uri);
+            return login is { User.Length: > 0 } && uri.UserInfo.Length == 0 ? t with { User = login.User, Password = login.Password } : t;
+        }
+    }
 
     public int MaxConnections => Math.Max(1, options.MaxConnections);
 

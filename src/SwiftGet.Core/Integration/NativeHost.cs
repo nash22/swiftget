@@ -55,6 +55,7 @@ public sealed partial class NativeHost
                 }
                 case "download":
                 case "video":
+                case "links":
                 {
                     var ping = await _send(new JsonObject { ["type"] = "ping" }, TimeSpan.FromSeconds(2)).ConfigureAwait(false);
                     if (!AppPipe.IsOk(ping))

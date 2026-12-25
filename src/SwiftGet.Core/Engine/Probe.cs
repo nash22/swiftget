@@ -15,7 +15,7 @@ public sealed record ProbeResult(
     Uri FinalUri);
 
 /// <summary>Headers that go with every request for one download.</summary>
-public sealed record RequestInfo(string Url, string? Referrer = null, string? Cookies = null, string? UserAgent = null)
+public sealed record RequestInfo(string Url, string? Referrer = null, string? Cookies = null, string? UserAgent = null, Models.Login? Login = null)
 {
     public const string DefaultUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) SwiftGet/3.0";
 
@@ -28,6 +28,10 @@ public sealed record RequestInfo(string Url, string? Referrer = null, string? Co
         req.Headers.TryAddWithoutValidation("Accept", "*/*");
         if (!string.IsNullOrWhiteSpace(Referrer)) req.Headers.TryAddWithoutValidation("Referer", Referrer);
         if (!string.IsNullOrWhiteSpace(Cookies)) req.Headers.TryAddWithoutValidation("Cookie", Cookies);
+        // Basic login. HttpClient drops this header when the server redirects, so it never reaches another site.
+        if (Login is { User.Length: > 0 } l)
+            req.Headers.Authorization = new AuthenticationHeaderValue("Basic",
+                Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($"{l.User}:{l.Password}")));
         return req;
     }
 }
@@ -43,14 +47,12 @@ public static class Prober
         if (!Uri.TryCreate(info.Url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
             throw new DownloadException("Not a valid http or https address", transient: false);
 
-        using var req = info.Create(uri);
-        req.Headers.Range = new RangeHeaderValue(0, 0);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
         HttpResponseMessage resp;
         try
         {
-            resp = await client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+            resp = await SendAsync(client, info, uri, r => r.Headers.Range = new RangeHeaderValue(0, 0), timeout.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
@@ -91,6 +93,28 @@ public static class Prober
             var lastMod = resp.Content.Headers.LastModified?.ToString("R");
             return new ProbeResult(total, resumable, name, etag, lastMod, resp.Content.Headers.ContentType?.MediaType, final);
         }
+    }
+
+    /// <summary>
+    /// Sends the request. HttpClient drops the login on a redirect; when the same site then asks for it (http to https, or
+    /// another folder), it is sent once more to that address. It never goes to another site or from https back to http.
+    /// </summary>
+    internal static async Task<HttpResponseMessage> SendAsync(HttpClient client, RequestInfo info, Uri uri,
+        Action<HttpRequestMessage> setup, CancellationToken ct)
+    {
+        HttpResponseMessage resp;
+        using (var req = info.Create(uri))
+        {
+            setup(req);
+            resp = await client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        }
+        if (resp.StatusCode != HttpStatusCode.Unauthorized || info.Login is null || resp.RequestMessage?.RequestUri is not { } final
+            || final == uri || !final.Host.Equals(uri.Host, StringComparison.OrdinalIgnoreCase)
+            || (uri.Scheme == "https" && final.Scheme != "https")) return resp;
+        resp.Dispose();
+        using var again = info.Create(final);
+        setup(again);
+        return await client.SendAsync(again, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
     }
 
     internal static string? NameFrom(ContentDispositionHeaderValue? cd)

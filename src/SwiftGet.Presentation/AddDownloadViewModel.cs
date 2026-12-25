@@ -28,9 +28,10 @@ public sealed class AddDownloadViewModel : ObservableObject
     /// <param name="fileName">A name already known (from the browser or the command line); kept instead of the server's.</param>
     /// <param name="directory">A folder given on the command line; kept when the category changes.</param>
     public AddDownloadViewModel(DownloadManager mgr, string url, string? referrer = null, string? cookies = null,
-        string? fileName = null, string? directory = null, long fileSize = -1)
+        string? fileName = null, string? directory = null, long fileSize = -1, Login? login = null)
     {
         _mgr = mgr;
+        Login = login;
         _url = url.Trim();
         Referrer = string.IsNullOrWhiteSpace(referrer) ? null : referrer;
         Cookies = string.IsNullOrWhiteSpace(cookies) ? null : cookies;
@@ -53,6 +54,7 @@ public sealed class AddDownloadViewModel : ObservableObject
     }
 
     private readonly string? _fixedFolder;
+    public Login? Login { get; }
     public string? Cookies { get; private set; }
     public string? Referrer { get; private set; }
     public IReadOnlyList<string> CategoryNames { get; }
@@ -123,7 +125,7 @@ public sealed class AddDownloadViewModel : ObservableObject
         IsProbing = true;
         try
         {
-            var p = await _mgr.ProbeAsync(Url, Referrer, Cookies, _cts.Token);
+            var p = await _mgr.ProbeAsync(Url, Referrer, Cookies, _cts.Token, Login);
             _total = p.TotalBytes;
             SizeText = p.TotalBytes >= 0 ? Format.Size(p.TotalBytes) : "Unknown size";
             int conns = p.Resumable ? _mgr.Settings.ConnectionsClamped : 1;
@@ -139,6 +141,7 @@ public sealed class AddDownloadViewModel : ObservableObject
                 SaveAs = Path.Combine(_fixedFolder ?? _mgr.Settings.FolderFor(cat), p.FileName);
                 Raise(nameof(Icon));
             }
+            StartPreview(p);
         }
         catch (OperationCanceledException) { }
         catch (DownloadException e)
@@ -156,6 +159,65 @@ public sealed class AddDownloadViewModel : ObservableObject
     }
 
     public void CancelProbe() => _cts.Cancel();
+
+    // ---- downloading while the window is open (Options › Downloads)
+
+    private DownloadItem? _preview;
+    private string _previewSaveAs = "";
+
+    /// <summary>The download running behind this window, if there is one.</summary>
+    public DownloadItem? Preview => _preview;
+
+    private void StartPreview(ProbeResult p)
+    {
+        if (_preview is not null || _cts.IsCancellationRequested || !_mgr.Settings.DownloadWhileInfo || HasDuplicate) return;
+        if (p.TotalBytes <= 0 || !CanDownload || !Path.IsPathFullyQualified(SaveAs)) return;
+        // A web page where a file was expected is an expired link or a login page: nothing to fetch ahead.
+        if (p.ContentType is "text/html" && Path.GetExtension(FileName) is not (".htm" or ".html")) return;
+        _previewSaveAs = SaveAs;
+        _preview = _mgr.Add(Request(AddMode.StartNow) with { Hidden = true });
+        InfoText += " · already downloading";
+    }
+
+    /// <summary>The window was cancelled: throws away what was fetched ahead.</summary>
+    public async Task DiscardAsync()
+    {
+        CancelProbe();
+        if (_preview is not { } p) return;
+        _preview = null;
+        await _mgr.DeleteAsync([p.Id], deleteFiles: true);
+    }
+
+    /// <summary>Adds the download, or puts the one already running behind the window in the list with the chosen name and folder.</summary>
+    public async Task<DownloadItem> CommitAsync(AddMode mode)
+    {
+        if (_preview is not { } p) return Commit(mode);
+        if (DownloadManager.UrlKey(p.Url) != DownloadManager.UrlKey(Url))
+        {
+            await DiscardAsync(); // the address was edited: that is another file
+            return Commit(mode);
+        }
+        CancelProbe();
+        RememberFolder();
+        bool moved = SaveAs != _previewSaveAs;
+        try
+        {
+            await _mgr.UpdateAsync(p.Id, new ItemChanges
+            {
+                FileName = moved ? FileName : null, Directory = moved ? Folder : null, Description = Description,
+                Category = Category, QueueId = Queue.Id, Referrer = Referrer,
+            });
+        }
+        catch (IOException)
+        {
+            // Cannot be moved there; a normal download says what is wrong with the folder.
+            await DiscardAsync();
+            return Commit(mode);
+        }
+        await _mgr.RevealAsync(p.Id, mode);
+        _preview = null;
+        return p;
+    }
 
     /// <summary>
     /// The same link arrived again while this dialog is open or waiting, usually from the clipboard first and the browser
@@ -175,26 +237,31 @@ public sealed class AddDownloadViewModel : ObservableObject
     public DownloadItem Commit(AddMode mode)
     {
         CancelProbe();
-        var folder = Folder;
-        if (RememberPath)
-        {
-            _mgr.Settings.CategoryFolders[Category] = folder;
-            try { _mgr.SaveSettings(); } catch (IOException) { }
-        }
-        return _mgr.Add(new AddRequest
-        {
-            Url = Url,
-            FileName = FileName,
-            Directory = folder,
-            Category = Category,
-            Description = Description,
-            QueueId = Queue.Id,
-            Referrer = Referrer,
-            Cookies = Cookies,
-            TotalBytes = _total,
-            Mode = mode,
-        });
+        RememberFolder();
+        return _mgr.Add(Request(mode));
     }
+
+    private void RememberFolder()
+    {
+        if (!RememberPath) return;
+        _mgr.Settings.CategoryFolders[Category] = Folder;
+        try { _mgr.SaveSettings(); } catch (IOException) { }
+    }
+
+    private AddRequest Request(AddMode mode) => new()
+    {
+        Url = Url,
+        FileName = FileName,
+        Directory = Folder,
+        Category = Category,
+        Description = Description,
+        QueueId = Queue.Id,
+        Referrer = Referrer,
+        Cookies = Cookies,
+        Login = Login,
+        TotalBytes = _total,
+        Mode = mode,
+    };
 
     private static string StatusWord(DownloadStatus s) => s switch
     {

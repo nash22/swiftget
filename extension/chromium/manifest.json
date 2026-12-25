@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "SwiftGet Integration",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "Send downloads and videos to the SwiftGet download manager.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA8jcU4irD9Tmub4jm0JMZOUxD4EzFrwEoRgcd06Derpz+nG0cZJv165VPDN+JCx+5XDNUZymhgkIkWz0kbKyZopF4qEktnX427fftyJXJ5ecqZ/AIysDhTaPlaruWeBG/2wvEYIr/y1A5AxiORLYZZM/meCnRAUOOKRz+tpliCD9EDLMsOUjfu0sagx8VCUlJ2oaKiMRyRrw/C5oTArqeukgliM0MyNuwSr9x7pDLB7n3E4Yp1XbCGjlpM4+dIRyfCSBUAD99R2Da84FYfWy0FkDprS6LuYStdf52L1R12bPu00E8B5pSaXM7qoQ6Lydns1hpsksVzDZ9nJJXbkxnuQIDAQAB",
   "permissions": ["downloads", "nativeMessaging", "contextMenus", "storage", "cookies"],

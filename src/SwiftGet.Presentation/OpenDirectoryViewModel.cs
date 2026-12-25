@@ -87,6 +87,52 @@ public sealed class OpenDirectoryViewModel : ObservableObject
         SelectNoneCommand = new RelayCommand(() => SetAll(false));
     }
 
+    private string? _page, _cookies;
+
+    /// <summary>
+    /// The same window for links that are already known: all links of a web page, a numbered batch, or a pasted list.
+    /// </summary>
+    /// <param name="page">The page they are on: sent as the referrer. Its cookies go only to links on the same site.</param>
+    /// <param name="onlyFiles">Start with links to web pages unticked by the "Other" box (a page has many of those).</param>
+    public static OpenDirectoryViewModel ForLinks(DownloadManager mgr, IEnumerable<string> links, string? page = null,
+        string? cookies = null, bool onlyFiles = false)
+    {
+        var vm = new OpenDirectoryViewModel(mgr)
+        {
+            IsLinkList = true, _page = page, _cookies = cookies, _keepStructure = false, _useCategoryFolders = true,
+            _saveFolder = mgr.Settings.DownloadRoot,
+        };
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var link in links)
+        {
+            if (!Uri.TryCreate(link.Trim(), UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https" or "ftp" or "ftps")) continue;
+            var clean = u.Fragment.Length > 0 ? u.AbsoluteUri[..^u.Fragment.Length] : u.AbsoluteUri;
+            if (!seen.Add(clean)) continue;
+            var name = FileNames.FromUrl(u);
+            if (string.IsNullOrEmpty(name)) name = u.Host + u.PathAndQuery.TrimEnd('/').Replace('/', '\u2215'); // looks like a slash, is not a folder
+            var row = new RemoteFileRow(new RemoteFile(clean, name, -1, null));
+            row.SelectionChanged += vm.UpdateSelection;
+            vm._all.Add(row);
+        }
+        if (onlyFiles && vm._all.Any(r => r.Category != Categories.General)) vm.TypeFilters.First(t => t.Name == "Other").On = false;
+        else vm.ApplyFilter();
+        vm.StatusText = page is null ? $"{vm._all.Count} addresses" : $"{vm._all.Count} links on {page}";
+        return vm;
+    }
+
+    public bool IsLinkList { get; private init; }
+    public bool IsFolderScan => !IsLinkList;
+    public string WindowTitle => IsLinkList ? "Download links" : "Download a folder";
+
+    private bool _useCategoryFolders;
+    /// <summary>Link lists: videos to the Video folder, documents to Documents… instead of all into one folder.</summary>
+    public bool UseCategoryFolders
+    {
+        get => _useCategoryFolders;
+        set { if (Set(ref _useCategoryFolders, value)) { Raise(nameof(CanPickFolder)); Raise(nameof(CanDownload)); } }
+    }
+    public bool CanPickFolder => !UseCategoryFolders;
+
     public string Url
     {
         get => _url;
@@ -126,7 +172,7 @@ public sealed class OpenDirectoryViewModel : ObservableObject
 
     public string SelectionText { get => _selectionText; private set => Set(ref _selectionText, value); }
     public IEnumerable<RemoteFileRow> Chosen => Files.Where(f => f.Selected);
-    public bool CanDownload => !IsScanning && SaveFolder.Trim().Length > 0 && Chosen.Any();
+    public bool CanDownload => !IsScanning && (UseCategoryFolders || SaveFolder.Trim().Length > 0) && Chosen.Any();
 
     public AsyncCommand ScanCommand { get; }
     public RelayCommand StopCommand { get; }
@@ -231,8 +277,23 @@ public sealed class OpenDirectoryViewModel : ObservableObject
     {
         var added = new List<DownloadItem>();
         var root = SaveFolder.Trim();
+        var site = _page is not null && Uri.TryCreate(_page, UriKind.Absolute, out var pu) ? pu.Host : null;
         foreach (var r in Chosen.ToList())
         {
+            if (IsLinkList)
+            {
+                added.Add(_mgr.Add(new AddRequest
+                {
+                    Url = r.File.Url,
+                    FileName = r.Extension.Length > 0 ? r.Name : null, // otherwise the server's name
+                    Directory = UseCategoryFolders ? null : root,
+                    QueueId = Queue.Id,
+                    Referrer = _page,
+                    Cookies = site is not null && new Uri(r.File.Url).Host == site ? _cookies : null,
+                    Mode = AddMode.Later,
+                }));
+                continue;
+            }
             var dir = KeepStructure && r.Folder.Length > 0
                 ? Path.Combine([root, .. r.Folder.Split('/').Select(s => FileNames.Sanitize(s, "_"))])
                 : root;
