@@ -165,6 +165,11 @@ NSIS with winget if they are missing (it asks first), downloads yt-dlp and ffmpe
 swiftget-cli.exe, and writes `dist\SwiftGet-3.0.0-x64-setup.exe` and `dist\SwiftGet-3.0.0-x64-portable.zip`.
 Visual Studio is not needed. Options: `-Arch arm64`, `-Test` (run the tests first), `-NoVideoTools`.
 
+## Update a portable copy
+
+Double-click **`Update portable.cmd`**: it builds this version and copies it over a portable folder (it asks which one, and
+remembers it). The `data` folder with the settings and the download list stays as it is.
+
 ## If SwiftGet does not start
 
 Double-click **`Troubleshoot.cmd`**. It closes any SwiftGet left running (also invisible ones), starts the one in
