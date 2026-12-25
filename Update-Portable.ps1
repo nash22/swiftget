@@ -61,6 +61,7 @@ try {
     }
     Write-Host 'Updated. Starting SwiftGet...' -ForegroundColor Green
     Start-Process (Join-Path $dir 'SwiftGet.exe') -WorkingDirectory $dir
+    exit 0
 } catch {
     Write-Host "Stopped: $($_.Exception.Message)" -ForegroundColor Red
     exit 1
